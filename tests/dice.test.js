@@ -19,22 +19,22 @@ function faces(sides, values) {
 
 test('a plain formula shows the values and the total', () => {
   const message = rollFormula('2d6 + 3', faces(6, [4, 5]));
-  assert.strictEqual(message.text, '[4+5] + 3 = **12**');
+  assert.strictEqual(message.text, '`12` = [4+5] + 3');
   assert.strictEqual(message.isRoll, true);
 });
 
 test('a single die does not repeat its value', () => {
   const message = rollFormula('d20', faces(20, [17]));
-  assert.strictEqual(message.text, '**17**');
+  assert.strictEqual(message.text, '`17`');
 });
 
 test('only the dice that count are shown', () => {
   const kept = rollFormula('4d6kh3', faces(6, [5, 1, 4, 6]));
-  assert.strictEqual(kept.text, '[5+4+6] = **15**');
+  assert.strictEqual(kept.text, '`15` = [5+4+6]');
   const rerolled = rollFormula('2d6r1', faces(6, [1, 5, 3]));
-  assert.strictEqual(rerolled.text, '[5+3] = **8**');
+  assert.strictEqual(rerolled.text, '`8` = [5+3]');
   const exploded = rollFormula('d6!', faces(6, [6, 6, 2]));
-  assert.strictEqual(exploded.text, '[6+6+2] = **14**');
+  assert.strictEqual(exploded.text, '`14` = [6+6+2]');
 });
 
 test('a mistake is explained', () => {
@@ -74,6 +74,6 @@ test('a very long calculation shows only the total', () => {
   const group = '1000d100!+';
   const formula = group.repeat(19) + '1000d4!';
   const message = rollFormula(formula);
-  assert.match(message.text, /^\*\*\d+\*\*$/);
+  assert.match(message.text, /^`\d+`$/);
 });
 

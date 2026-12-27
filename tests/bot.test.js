@@ -57,7 +57,7 @@ async function start(settings = SETTINGS, replies = []) {
 test('answers a roll through the webhook, with the name of the bot', async () => {
   const { posts, states, say } = await start();
   const [answer] = await say('2d6 + 3');
-  assert.match(answer, /^\[\d\+\d\] \+ 3 = \*\*\d+\*\*$/);
+  assert.match(answer, /^`\d+` = \[\d\+\d\] \+ 3$/);
   assert.strictEqual(posts[0].url, 'https://discord.com/api/v10/webhooks/77/secret-link');
   assert.strictEqual(posts[0].username, 'Dados');
   assert.strictEqual(posts[0].allowed_mentions.parse.length, 0);
@@ -86,8 +86,8 @@ test('stays quiet on its own messages and in other channels', async () => {
 
 test('a text command answers only the messages that start with it', async () => {
   const { say } = await start({ ...SETTINGS, command: '!r' });
-  assert.match((await say('!r 2d6'))[0], / = \*\*\d+\*\*$/);
-  assert.match((await say('!R 2d6'))[0], / = \*\*\d+\*\*$/);
+  assert.match((await say('!r 2d6'))[0], /^`\d+` = /);
+  assert.match((await say('!R 2d6'))[0], /^`\d+` = /);
   assert.match((await say('!r 2d7'))[0], /^Não deu para rolar: /);
   assert.strictEqual((await say('2d6')).length, 0);
   assert.strictEqual((await say('!remind me')).length, 0);

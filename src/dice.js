@@ -1,13 +1,13 @@
 /** Rolls a formula with the Ikaros dice code and writes the answer. */
 const MAX_VALUES = 300;   // characters: a longer calculation shows only the total
 
-/** "[4+5] + 3 = **12**", or just the total when the values would only repeat it. */
+/** "`12` = [4+5] + 3", or just the total when the values would only repeat it. */
 function resultText(result) {
-  const total = `**${result.total}**`;
+  const total = `\`${result.total}\``;
   const [values] = result.shown.split(' = ');
   const repeatsTotal = values === String(result.total);
   if(repeatsTotal || values.length > MAX_VALUES) return total;
-  return `${values} = ${total}`;
+  return `${total} = ${values}`;
 }
 
 /**
