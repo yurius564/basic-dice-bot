@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Basic Dice Bot</title>
+
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Basic Dice Bot</h1>
+      <p>Bot do Discord que rola dados. Funciona enquanto esta página estiver aberta.</p>
+    </header>
+
+    <form id="settings" class="card">
+      <p id="status" class="status" data-status="off">Desligado</p>
+
+      <div class="field">
+        <label for="token">Token</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false">
+        <p class="hint">Fica salvo só neste navegador. É a senha do bot: não mande para ninguém.</p>
+      </div>
+      <div class="field">
+        <label for="webhook">Link do webhook</label>
+        <input id="webhook" type="password" autocomplete="off" spellcheck="false">
+        <p id="webhook-hint" class="hint"></p>
+      </div>
+      <div class="field">
+        <label for="command">Comando</label>
+        <input id="command" type="text" autocomplete="off" spellcheck="false">
+        <p id="command-hint" class="hint"></p>
+      </div>
+
+      <div class="actions">
+        <button id="start" class="primary" type="submit">Salvar e ligar</button>
+        <button id="stop" type="button" disabled>Desligar</button>
+      </div>
+    </form>
+
+    <h2 class="section">Passo a passo</h2>
+    <p>Os passos 1 a 6 são só na primeira vez.</p>
+    <ol class="steps">
+      <li class="card">
+        <h3>Criar o bot</h3>
+        <p>
+          Abra
+          <a href="https://discord.com/developers/applications?new_application=true" target="_blank" rel="noopener">criar aplicação</a>
+          no portal do Discord, escolha um nome, aceite os termos e clique em <b>Create</b>.
+        </p>
+        <img src="images/create-app.png" alt="Janela Create a new app, com o nome, os termos e o botão Create">
+      </li>
+
+      <li class="card">
+        <h3>Copiar o token</h3>
+        <p>
+          Abra a
+          <a href="https://discord.com/developers/applications/select/bot" target="_blank" rel="noopener">página Bot</a>,
+          escolha a sua aplicação e clique em <b>Reset Token</b>.
+          Copie o token e cole no campo <b>Token</b> desta página.
+        </p>
+        <p>
+          Na mesma página, ligue o <b>Message Content Intent</b> e clique em <b>Save Changes</b>.
+          Sem isso o bot não consegue ler as mensagens.
+        </p>
+      </li>
+
+      <li class="card">
+        <h3>Criar o webhook</h3>
+        <p>
+          No Discord, clique na engrenagem do canal (<b>Editar canal</b>) e abra <b>Integrações</b>.
+        </p>
+        <div class="pair">
+          <img src="images/edit-channel.png" alt="Lista de canais com a engrenagem Editar canal marcada">
+          <img src="images/integrations.png" alt="Menu do canal com Integrações marcado">
+        </div>
+        <p>Clique em <b>Criar webhook</b>.</p>
+        <img src="images/create-webhook.png" alt="Webhooks, com o botão Criar webhook marcado">
+        <p>
+          Abra o webhook criado, clique em <b>Copiar URL do webhook</b> e cole no campo
+          <b>Link do webhook</b>.
+        </p>
+        <img src="images/copy-webhook.png" alt="Webhook criado, com o botão Copiar URL do webhook marcado">
+        <p>É por ele que o bot responde. Quem tem o link pode escrever no canal: não mande para ninguém.</p>
+      </li>
+
+      <li class="card">
+        <h3>Escolher como rolar</h3>
+        <p>
+          Em <b>Comando</b>, use um texto como <code>!r</code>, ou deixe vazio para rolar
+          toda mensagem que for uma fórmula com dados.
+        </p>
+      </li>
+
+      <li class="card">
+        <h3>Ligar</h3>
+        <p>Clique em <b>Salvar e ligar</b> e espere aparecer <b>Online</b>.</p>
+      </li>
+
+      <li class="card">
+        <h3>Adicionar ao servidor</h3>
+        <p id="invite-wait">O link de convite aparece aqui quando o bot estiver online.</p>
+        <p id="invite-ready" hidden>
+          Abra o <a id="invite" target="_blank" rel="noopener">link de convite</a>,
+          escolha o servidor e autorize.
+        </p>
+        <p>
+          Você precisa da permissão <b>Gerenciar servidor</b>. Se o canal for privado,
+          adicione o bot em <b>Editar canal &gt; Permissões</b>.
+        </p>
+      </li>
+
+      <li class="card">
+        <h3>Rolar</h3>
+        <p>Escreva no canal:</p>
+        <pre id="example"></pre>
+        <p>
+          Da próxima vez, é só abrir esta página: o bot liga com o que está salvo.
+          Para desligar, feche a página.
+        </p>
+      </li>
+    </ol>
+  </main>
+
+  <script src="vendor/ikaros/core.js"></script>
+  <script src="vendor/ikaros/scale.js"></script>
+  <script src="src/errors.js"></script>
+  <script src="src/dice.js"></script>
+  <script src="src/command.js"></script>
+  <script src="src/clock.js"></script>
+  <script src="src/gateway.js"></script>
+  <script src="src/webhook.js"></script>
+  <script src="src/bot.js"></script>
+  <script src="src/page.js"></script>
+</body>
+</html>

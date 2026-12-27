@@ -1,0 +1,11 @@
+{
+  "name": "basic-dice-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Discord bot that rolls dice formulas, running in a web page.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "license": "MIT"
+}
