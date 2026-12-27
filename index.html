@@ -58,8 +58,14 @@
         <p>
           Abra a
           <a href="https://discord.com/developers/applications/select/bot" target="_blank" rel="noopener">página Bot</a>,
-          escolha a sua aplicação e clique em <b>Reset Token</b>.
-          Copie o token e cole no campo <b>Token</b> desta página.
+          escolha a sua aplicação e confira se está em <b>Bot</b> no menu da esquerda.
+        </p>
+        <p>
+          Em <b>Token</b>, clique em <b>Reset Token</b> e confirme. Copie o token, que só aparece
+          uma vez, e cole no campo <b>Token</b> desta página.
+        </p>
+        <p class="note">
+          Não use o <b>Client Secret</b> da página <b>OAuth2</b>: é outra chave, e o Discord recusa.
         </p>
         <p>
           Na mesma página, ligue o <b>Message Content Intent</b> e clique em <b>Save Changes</b>.
@@ -83,7 +89,11 @@
           <b>Link do webhook</b>.
         </p>
         <img src="images/copy-webhook.png" alt="Webhook criado, com o botão Copiar URL do webhook marcado">
-        <p>É por ele que o bot responde. Quem tem o link pode escrever no canal: não mande para ninguém.</p>
+        <p>
+          O bot lê e responde no canal do webhook. Para usar outro canal, mude o <b>Canal</b>
+          do webhook no Discord, salve, e clique em <b>Salvar e ligar</b> de novo nesta página.
+        </p>
+        <p>Quem tem o link do webhook pode escrever no canal: não mande para ninguém.</p>
       </li>
 
       <li class="card">

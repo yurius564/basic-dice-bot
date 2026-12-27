@@ -201,6 +201,13 @@ img {
   gap: 0 12px;
 }
 
+.note {
+  padding: 8px 12px;
+  background: var(--base);
+  border-left: 3px solid var(--warn);
+  border-radius: 4px;
+}
+
 .actions {
   display: flex;
   gap: 8px;
