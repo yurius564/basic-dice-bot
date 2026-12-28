@@ -1,10 +1,10 @@
 /** The answers to the formulas. */
 import assert from 'node:assert';
 import test from 'node:test';
-import { loadScripts } from './load.js';
+import { flat, loadScripts } from './load.js';
 
 const run = loadScripts();
-const rollFormula = (formula, rnd, colors) => run('rollFormula')(formula, { rnd, colors });
+const rollFormula = (formula, rnd, colors) => flat(run('rollFormula')(formula, { rnd, colors }));
 const translateError = run('translateError');
 
 /** A random source that gives these die faces in order. */

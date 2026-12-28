@@ -1,6 +1,7 @@
 /** The dice bot: reads the channel with the bot's token and answers through the webhook. */
 class Bot {
   static #INVITE_URL = 'https://discord.com/oauth2/authorize?scope=bot&permissions=1024';   // see the channels
+  static #MAX_EMBEDS = 10;   // in a message
   static #OFF = { status: 'off', message: new Phrase('status.off'), invite: null };
 
   /** Called with each new state. status: off, connecting, online or error. message: a Phrase. */
@@ -83,7 +84,9 @@ class Bot {
     const answer = this.#command.answer(message.content, this.options, namesOf(message));
     if(answer === null) return;
     try {
-      await this.#webhook.post(Bot.#reply(message, answer), this.#author);
+      for(const reply of Bot.#replies(message, answer)) {
+        await this.#webhook.post(reply, this.#author);
+      }
     }
     catch(error) {
       const reason = Bot.#reason(error);
@@ -91,12 +94,23 @@ class Bot {
     }
   }
 
-  /** Only an embed can have a colored side, so a marked answer goes inside one. */
-  static #reply(message, { text, mark, hidden }) {
+  /**
+   * Only an embed can have a colored side, so with a mark each block goes inside one. The ones
+   * that don't fit in the first message go in the next.
+   */
+  static #replies(message, { blocks, hidden }) {
     const quote = Bot.#quote(message, hidden);
-    if(mark === null) return { content: `${quote}\n${text}` };
-    const color = parseInt(mark.slice(1), 16);
-    return { content: quote, embeds: [{ description: text, color }] };
+    const isMarked = blocks.some(({ mark }) => mark !== null);
+    if(!isMarked) return [{ content: `${quote}\n${blocks[0].text}` }];
+    const embeds = blocks.map(Bot.#embed);
+    const replies = [{ content: quote, embeds: embeds.splice(0, Bot.#MAX_EMBEDS) }];
+    while(embeds.length > 0) replies.push({ embeds: embeds.splice(0, Bot.#MAX_EMBEDS) });
+    return replies;
+  }
+
+  static #embed({ text, mark }) {
+    if(mark === null) return { description: text };
+    return { description: text, color: parseInt(mark.slice(1), 16) };
   }
 
   /**

@@ -141,36 +141,58 @@ function extraLines(part, write, look) {
   return part.extras.map(extra => extra.say ?? write(extra.rolled, look));
 }
 
-/** Only the results, in one line, and what the rules add. The last lines that don't fit are left out. */
-function totalsText(parts, after) {
-  const totals = parts.map(({ rolled }) => `**${rolled.total}**`);
-  const lines = parts.flatMap(part => extraLines(part, shortText));
-  const text = [`= ${totals.join(', ')}${after}`, ...lines].join('\n');
-  if(text.length <= MAX_ANSWER) return text;
-  const lastLine = text.lastIndexOf('\n', MAX_ANSWER);
-  return text.slice(0, lastLine === -1 ? MAX_ANSWER : lastLine);
+/** The results of each group in one line, and what the rules add below it while there is room. */
+function totalsTexts(groups, after) {
+  const results = groups.map(parts => {
+    const totals = parts.map(({ rolled }) => `**${rolled.total}**`);
+    return `= ${totals.join(', ')}${after}`.slice(0, MAX_ANSWER);
+  });
+  let room = MAX_ANSWER - results.join('\n').length;
+  return groups.map((parts, index) => {
+    const lines = [results[index]];
+    for(const line of parts.flatMap(part => extraLines(part, shortText))) {
+      room -= line.length + 1;
+      if(room < 0) break;
+      lines.push(line);
+    }
+    return lines.join('\n');
+  });
 }
 
 /**
- * Each roll with the note, and what the rules add below it, in the richest way that fits in
- * a message. A hidden one has no code blocks: Discord doesn't always cover them, and would show
- * the roll.
- * @param {{rolled: object, colors: Map<object, string>, extras: object[]}[]} parts - one per roll
+ * The text of each group: every roll with the note, and what the rules add below it, in the
+ * richest way that fits in a message. A hidden one has no code blocks: Discord doesn't always
+ * cover them, and would show the roll.
+ * @param {{rolled: object, colors: Map<object, string>, extras: object[]}[][]} groups
  */
-function answerText(parts, { note, limits, hidden }) {
+function answerTexts(groups, { note, limits, hidden }) {
   const after = note === '' ? '' : ` ${note}`;
   const writers = hidden ? [lineText, shortText] : [coloredText, plainText, shortText];
   for(const write of writers) {
-    const lines = parts.flatMap(part => {
-      const look = { limits, ruleColors: part.colors };
-      return [write(part.rolled, look) + after, ...extraLines(part, write, look)];
+    const texts = groups.map(parts => {
+      const lines = parts.flatMap(part => {
+        const look = { limits, ruleColors: part.colors };
+        return [write(part.rolled, look) + after, ...extraLines(part, write, look)];
+      });
+      return lines.join('\n');
     });
-    const text = lines.join('\n');
-    if(text.length <= MAX_ANSWER) return text;
+    if(texts.join('\n').length <= MAX_ANSWER) return texts;
   }
-  return totalsText(parts, after);
+  return totalsTexts(groups, after);
 }
 //#endregion
+
+/** The rolls in groups: the ones side by side with the same mark go together. */
+function groupByMark(parts) {
+  const groups = [];
+  for(const part of parts) {
+    const group = groups.at(-1);
+    const isSameMark = group !== undefined && group[0].mark === part.mark;
+    if(isSameMark) group.push(part);
+    else groups.push([part]);
+  }
+  return groups;
+}
 
 /** The roll and say commands of the rules, done. One that is empty or wrong is left out. */
 function doExtras(commands, order, rnd) {
@@ -186,8 +208,8 @@ function doExtras(commands, order, rnd) {
 }
 
 /**
- * The rules look at each roll of the formula on its own. The mark is the last one of them, and
- * one hidden roll hides the whole answer.
+ * The rules look at each roll of the formula on its own, and each mark is only for its roll. One
+ * hidden roll hides the whole answer.
  * @param {string} formula
  * @param {object} [options]
  * @param {boolean} [options.colors] - green for the highest face of a die and red for a 1
@@ -195,9 +217,9 @@ function doExtras(commands, order, rnd) {
  * @param {string|null} [options.order] - of the rolls of "5#3d6", see rollAll
  * @param {object[]} [options.rules] - the rules for this roll, see rules.js
  * @param {() => number} [options.rnd] - random source in [0, 1), for tests
- * @returns {{text: string, mark: string|null, hidden: boolean, isRoll: boolean}}
- *   mark: a color for the side of the answer; hidden: if the text is in a spoiler;
- *   isRoll: false for a mistake or plain math
+ * @returns {{blocks: {text: string, mark: string|null}[], hidden: boolean, isRoll: boolean}}
+ *   blocks: the rolls, apart when their marks (a color for the side) are not the same;
+ *   hidden: if the texts are in spoilers; isRoll: false for a mistake or plain math
  */
 function rollFormula(formula, options = {}) {
   const { colors = true, note = '', order = null, rules = [], rnd } = options;
@@ -209,15 +231,17 @@ function rollFormula(formula, options = {}) {
       const effects = runRules(isRoll ? rules : [], { dice: groups.flat(), total });
       return { rolled, ...effects, extras: doExtras(effects.extras, order, rnd) };
     });
-    const marks = parts.map(part => part.mark).filter(Boolean);
-    const mark = marks.at(-1) ?? null;
+    const groups = groupByMark(parts);
     const hidden = parts.some(part => part.hidden);
-    const text = answerText(parts, { note, limits: colors, hidden });
-    return { text: hidden ? hiddenText(text) : text, mark, hidden, isRoll };
+    const texts = answerTexts(groups, { note, limits: colors, hidden });
+    const blocks = texts.map((text, index) => {
+      return { text: hidden ? hiddenText(text) : text, mark: groups[index][0].mark };
+    });
+    return { blocks, hidden, isRoll };
   }
   catch(error) {
     const reason = error.phrase ?? translateError(error.message);
     const text = Language.text('roll.failed', { reason });
-    return { text, mark: null, hidden: false, isRoll: false };
+    return { blocks: [{ text, mark: null }], hidden: false, isRoll: false };
   }
 }

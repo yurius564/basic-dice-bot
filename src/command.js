@@ -18,7 +18,7 @@ class Command {
    * @param {'ascending'|'descending'} [options.order] - when they are sorted
    * @param {object[]} [options.rules] - all of them, see rules.js
    * @param {string[]} [names] - the ones of who sent the message, see namesOf
-   * @returns {{text: string, mark: string|null, hidden: boolean}|null}
+   * @returns {{blocks: {text: string, mark: string|null}[], hidden: boolean}|null}
    */
   answer(content, options = {}, names = []) {
     const text = textAfter(content, this.#prefix);

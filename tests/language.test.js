@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { loadScripts } from './load.js';
+import { flat, loadScripts } from './load.js';
 
 const run = loadScripts();
 const Language = run('Language');
@@ -48,9 +48,9 @@ test('a phrase and the answers follow the change of language', () => {
   const phrase = new Phrase('status.retry', { reason, seconds: 5 });
   const command = new Command('!r');
   assert.match(String(phrase), /^Sem conexão \(conexão fechada, código 1006\)/);
-  assert.match(command.answer('!r 2d7').text, /^Não deu para rolar: o D7 não é/);
+  assert.match(flat(command.answer('!r 2d7')).text, /^Não deu para rolar: o D7 não é/);
   Language.choose('en');
   assert.match(String(phrase), /^No connection \(connection closed, code 1006\)/);
-  assert.strictEqual(command.answer('!r 2d7').text, 'Could not roll: D7 is not in the dice set');
+  assert.strictEqual(flat(command.answer('!r 2d7')).text, 'Could not roll: D7 is not in the dice set');
   Language.choose('pt-BR');
 });

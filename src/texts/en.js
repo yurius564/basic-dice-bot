@@ -19,7 +19,7 @@ Language.TEXTS.en = {
 
   'rules.title': 'Rules',
   'rules.about': 'When the dice pass the test, the commands of the rule run.'
-    + ' <b>Color</b> paints the dice, only on computers. <b>Mark</b> paints the side of the answer,'
+    + ' <b>Color</b> paints the dice, only on computers. <b>Mark</b> paints the side of the roll,'
     + ' on phones too. <b>Hide</b> covers the answer with a spoiler, without the colors of the dice.',
   'rules.add'  : 'New rule',
 

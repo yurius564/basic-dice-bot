@@ -95,6 +95,35 @@ test('a marked answer goes in an embed with that color', async () => {
   assert.match(posts[0].embeds[0].description, /^```[^]+```= \*\*\d+\*\*$/);
 });
 
+test('each mark paints only its rolls, in as many messages as the boxes need', async () => {
+  const { bot, posts, say } = await start();
+  const marked = (value, color) => {
+    const trigger = { which: 'result', die: '*', op: '==', value };
+    return { prefix: '', trigger, commands: [{ type: 'mark', color }] };
+  };
+  const COLORS = { 1: 0xFF0000, 4: 0xFFFF00 };
+  const rules = [marked(1, '#FF0000'), marked(4, '#FFFF00')];
+  const roll = async sorted => {
+    posts.length = 0;
+    bot.options = { colors: true, sorted, order: 'ascending', rules };
+    await say('50#d4');
+    for(let turn = 0; turn < 10; turn += 1) await nextTurn();
+    const embeds = posts.flatMap(post => post.embeds);
+    const rolls = embeds.flatMap(({ description, color }) => {
+      return [...description.matchAll(/\*\*(\d)\*\*/g)].map(([, result]) => ({ result, color }));
+    });
+    assert.strictEqual(rolls.length, 50);
+    for(const { result, color } of rolls) assert.strictEqual(color, COLORS[result]);
+    for(const post of posts) assert.ok(post.embeds.length <= 10);
+    assert.match(posts[0].content, /^-# ↪ /);
+    assert.ok(posts.slice(1).every(({ content }) => content === undefined));
+    return embeds.length;
+  };
+  assert.strictEqual(await roll(true), 3);
+  assert.ok(await roll(false) > 10);
+  assert.ok(posts.length > 1);
+});
+
 test('a rule with a user looks at who sent the message', async () => {
   const { bot, posts, say } = await start();
   const commands = [{ type: 'hide' }];

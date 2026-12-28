@@ -5,6 +5,13 @@ import { createContext, runInContext } from 'node:vm';
 const ROOT = new URL('../', import.meta.url);
 const PAGE_ONLY = ['src/page.js'];
 
+/** An answer with the texts of its blocks together, and the last mark. */
+export function flat(answer) {
+  if(answer === null) return null;
+  const text = answer.blocks.map(block => block.text).join('\n');
+  return { ...answer, text, mark: answer.blocks.at(-1).mark };
+}
+
 /** @returns {(expression: string) => any} evaluates an expression among the loaded scripts */
 export function loadScripts(globals = {}) {
   const page = readFileSync(new URL('index.html', ROOT), 'utf8');

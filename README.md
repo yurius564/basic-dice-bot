@@ -34,7 +34,7 @@ The trigger and Color can have a second check, joined by `and` or `or`.
 | Command | What it does |
 |---|---|
 | Color | paints the dice that pass its own test. Only on computers |
-| Mark | paints the side of the answer |
+| Mark | paints the side of the roll |
 | Hide | covers the whole answer with a spoiler: the quoted message, the rolls and the texts. The dice have no colors in it |
 | Roll | one more roll in the same message. It starts no rule |
 | Say | a text below the result |

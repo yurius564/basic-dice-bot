@@ -19,7 +19,7 @@ Language.TEXTS['pt-BR'] = {
 
   'rules.title': 'Regras',
   'rules.about': 'Quando os dados passam no teste, os comandos da regra rodam.'
-    + ' <b>Colorir</b> pinta os dados, só no computador. <b>Marcar</b> pinta a lateral da resposta,'
+    + ' <b>Colorir</b> pinta os dados, só no computador. <b>Marcar</b> pinta a lateral da rolagem,'
     + ' também no celular. <b>Esconder</b> cobre a resposta com um spoiler, sem as cores dos dados.',
   'rules.add'  : 'Nova regra',
 

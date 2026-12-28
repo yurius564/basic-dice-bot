@@ -1,13 +1,25 @@
 /** The custom rules: tests, commands, and the words before and after the formula. */
 import assert from 'node:assert';
 import test from 'node:test';
-import { loadScripts } from './load.js';
+import { flat, loadScripts } from './load.js';
 
 const run = loadScripts();
-const rollFormula = run('rollFormula');
+const rollFormula = (formula, options) => flat(run('rollFormula')(formula, options));
 const readMessage = run('readMessage');
 const passes = (dice, test, total = 0) => run('passes')({ dice, total }, test);
-const Command = run('Command');
+const PageCommand = run('Command');
+
+class Command {
+  #command;
+
+  constructor(prefix) {
+    this.#command = new PageCommand(prefix);
+  }
+
+  answer(...input) {
+    return flat(this.#command.answer(...input));
+  }
+}
 
 const ALWAYS = { which: 'always', die: '*', op: '==', value: 1 };
 const dice = (sides, ...values) => values.map(value => ({ value, sides }));
@@ -188,6 +200,28 @@ test('"3#2d6" is three rolls, each with its own result, note and rules', () => {
   assert.strictEqual(mark, '#FFFF00');
 });
 
+test('a mark is only for its roll, and the ones side by side with the same mark go together', () => {
+  const marked = (value, color) => {
+    const trigger = { which: 'result', die: '*', op: '==', value };
+    return rule([{ type: 'mark', color }, { type: 'say', text: `is ${value}` }], { trigger });
+  };
+  const rules = [marked(4, '#FFFF00'), marked(1, '#FF0000')];
+  const roll = (order, extraRules = []) => {
+    const rnd = faces([4, 4], [2, 4], [1, 4], [4, 4], [4, 4], [3, 4]);
+    const { blocks } = rollFormula('6#d4', { colors: false, order, rules: [...rules, ...extraRules], rnd });
+    return [...blocks].map(({ text, mark }) => {
+      const results = [...text.matchAll(/\*\*(\d)\*\*/g)].map(match => match[1]);
+      return `${results.join('')} ${mark} ${text.split('is ').length - 1}`;
+    });
+  };
+  assert.deepStrictEqual(roll(null), [
+    '4 #FFFF00 1', '2 null 0', '1 #FF0000 1', '44 #FFFF00 2', '3 null 0',
+  ]);
+  assert.deepStrictEqual(roll('ascending'), ['1 #FF0000 1', '23 null 0', '444 #FFFF00 3']);
+  const hidden = roll('ascending', [rule([{ type: 'hide' }])]);
+  assert.deepStrictEqual(hidden, ['1 #FF0000 1', '23 null 0', '444 #FFFF00 3']);
+});
+
 test('several rolls can be sorted by result, and what a rule says stays below its roll', () => {
   const trigger = { which: 'result', die: '*', op: '==', value: 4 };
   const rules = [rule([{ type: 'say', text: 'low' }], { trigger })];
@@ -215,6 +249,7 @@ test('every result of many rolls is in the answer, however long', () => {
     ['50#d20', { note: '' }],
     ['50#20d100', { note: 'of fire' }],
     ['50#99d100', { note: 'y'.repeat(180), rules: [say] }],
+    ['50#99d100', { note: '', rules: [say, rule([{ type: 'mark', color: '#FFFF00' }])] }],
     ['50#99d100', { note: 'y'.repeat(180), rules: [say, rule([{ type: 'hide' }])] }],
   ];
   for(const [formula, options] of cases) {
