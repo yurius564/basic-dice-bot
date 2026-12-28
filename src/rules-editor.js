@@ -59,6 +59,7 @@ const COMMAND_TEXTS = {
 /** What a new rule and each new command start with. */
 const NEW = {
   rule : () => ({
+    enabled: true,
     prefix: '',
     user: '',
     trigger: { which: 'any', die: 20, op: '==', value: 20 },
@@ -148,11 +149,9 @@ class RulesEditor {
       ...rule.commands.map(command => this.#commandRow(rule, command)),
       this.#addButtons(rule),
     ]);
-    return createElement('div', { className: 'card rule' }, [
-      $trigger,
-      $commands,
-      ...this.#whereFields(rule),
-    ]);
+    const $card = createElement('div', { className: 'card rule' }, [$trigger, $commands]);
+    $card.append(this.#where(rule, $card));
+    return $card;
   }
 
   #commandRow(rule, command) {
@@ -221,10 +220,15 @@ class RulesEditor {
     return createElement('div', { className: 'add' }, [this.#word('rule.add'), ...buttons]);
   }
 
-  /** The prefix and the user, and which messages start the rule with them. */
-  #whereFields(rule) {
+  /** The prefix, the user and the switch, and which messages start the rule with them. */
+  #where(rule, $card) {
     const $example = createElement('p', { className: 'hint' });
     const showExample = () => {
+      $card.classList.toggle('off', !isEnabled(rule));
+      if(!isEnabled(rule)) {
+        $example.textContent = Language.text('rule.where.off');
+        return;
+      }
       const prefix = rule.prefix.trim();
       const name = bareName(rule.user ?? '');
       const words = [this.#command(), prefix, '3d6'];
@@ -246,7 +250,22 @@ class RulesEditor {
       createElement('label', {}, [Language.text('rule.prefix'), $prefix]),
       createElement('label', {}, [Language.text('rule.user'), $user]),
     ]);
-    return [$words, $example];
+    const $enabled = this.#enabledSwitch(rule, showExample);
+    const $text = createElement('div', {}, [$words, $example]);
+    return createElement('div', { className: 'option' }, [$text, $enabled]);
+  }
+
+  #enabledSwitch(rule, onSwitch) {
+    const title = Language.text('rule.enabled');
+    const $enabled = createElement('input', { type: 'checkbox', checked: isEnabled(rule), title });
+    $enabled.setAttribute('role', 'switch');
+    $enabled.setAttribute('aria-label', title);
+    $enabled.addEventListener('change', () => {
+      rule.enabled = $enabled.checked;
+      onSwitch();
+      this.#onChange();
+    });
+    return $enabled;
   }
 
   static #whereKey(hasPrefix, hasUser) {

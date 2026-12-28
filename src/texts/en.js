@@ -69,6 +69,8 @@ Language.TEXTS.en = {
   'rule.prefix'     : 'Prefix',
   'rule.user'       : 'User',
 
+  'rule.enabled'    : 'Rule enabled',
+  'rule.where.off'  : 'Disabled: it runs for no roll.',
   'rule.where.all'  : 'Runs for every roll, of any user.',
   'rule.where.user' : 'Runs only when {user} rolls.',
   'rule.where.both' : 'Runs only when {user} sends messages like: {message}',

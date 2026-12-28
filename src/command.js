@@ -28,7 +28,7 @@ class Command {
       colors: options.colors,
       note,
       order: options.sorted ? options.order : null,
-      rules: rules.filter(rule => isForUser(rule, names)),
+      rules: rules.filter(rule => isEnabled(rule) && isForUser(rule, names)),
     });
     const isChat = this.#prefix === '' && !answer.isRoll;
     return isChat ? null : answer;

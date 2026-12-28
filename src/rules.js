@@ -1,7 +1,8 @@
 /**
  * Custom rules: when the dice pass the test of the trigger, the commands of the rule run.
  *
- * rule   : { prefix, user, trigger: test, commands }
+ * rule   : { enabled, prefix, user, trigger: test, commands }
+ *   enabled: true when left out
  *   user : the only one the rule runs for, by any of the names of namesOf. Empty for everyone
  * command: { type: 'color', color, test }, { type: 'mark', color }, { type: 'hide' },
  *          { type: 'roll', formula } or { type: 'say', text }
@@ -169,6 +170,10 @@ function splitNote(text) {
     return { formula, note: sameLine.trim() };
   }
   return whole;
+}
+
+function isEnabled(rule) {
+  return rule.enabled ?? true;
 }
 
 function isForUser(rule, names) {

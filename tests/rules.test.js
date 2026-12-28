@@ -167,6 +167,17 @@ test('a rule with a user runs only for that person, by any of the names', () => 
   assert.strictEqual(runs(undefined), true);
 });
 
+test('a disabled rule does not run, and its prefix is still no mistake', () => {
+  const command = new Command('!r');
+  const answer = enabled => {
+    const rules = [{ ...rule([{ type: 'say', text: 'hit' }], { prefix: 'atk' }), enabled }];
+    return command.answer('!r atk 3d6', { rules }).text;
+  };
+  assert.match(answer(true), /= \*\*\d+\*\*\nhit$/);
+  assert.match(answer(undefined), /= \*\*\d+\*\*\nhit$/);
+  assert.match(answer(false), /= \*\*\d+\*\*$/);
+});
+
 test('the prefix of a rule for someone else is no mistake in the formula', () => {
   const command = new Command('!r');
   const rules = [{ ...rule([{ type: 'say', text: 'hit' }], { prefix: 'atk' }), user: 'Bia' }];

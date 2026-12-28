@@ -39,7 +39,7 @@ The trigger and Color can have a second check, joined by `and` or `or`.
 | Roll | one more roll in the same message. It starts no rule |
 | Say | a text below the result |
 
-A rule with a prefix runs only for the messages that have it: with the prefix `atk`, `!r atk 3d6`. One with a user, like `@User`, runs only when that person rolls. The user can be the username, the shown name, the name in the server or the ID.
+A rule with a prefix runs only for the messages that have it: with the prefix `atk`, `!r atk 3d6`. One with a user, like `@User`, runs only when that person rolls. The user can be the username, the shown name, the name in the server or the ID. The switch of a rule turns it off without removing it.
 
 ## Formulas
 For example `(3d6+1d12)*2+1d100`

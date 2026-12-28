@@ -69,6 +69,8 @@ Language.TEXTS['pt-BR'] = {
   'rule.prefix'     : 'Prefixo',
   'rule.user'       : 'Usuário',
 
+  'rule.enabled'    : 'Regra ativada',
+  'rule.where.off'  : 'Desativada: não roda em nenhuma rolagem.',
   'rule.where.all'  : 'Vale para toda rolagem, de qualquer usuário.',
   'rule.where.user' : 'Vale só quando {user} rolar.',
   'rule.where.both' : 'Vale só quando {user} enviar mensagens como: {message}',
