@@ -44,7 +44,14 @@ async function start(settings = SETTINGS, replies = []) {
   await bot.start(settings);
   const say = async (content, { channel = '10', webhook } = {}) => {
     const before = posts.length;
-    const message = { content, channel_id: channel, webhook_id: webhook, author: { id: '2' } };
+    const message = {
+      id: '55',
+      guild_id: '7',
+      channel_id: channel,
+      webhook_id: webhook,
+      author: { id: '2' },
+      content,
+    };
     sockets[0].say('MESSAGE_CREATE', message);
     await nextTurn();
     await nextTurn();
@@ -57,12 +64,29 @@ async function start(settings = SETTINGS, replies = []) {
 test('answers a roll through the webhook, with the name of the bot', async () => {
   const { posts, states, say } = await start();
   const [answer] = await say('2d6 + 3');
-  assert.match(answer, /^`\d+` = \[\d\+\d\] \+ 3$/);
+  const [quote, result] = answer.split('\n');
+  assert.strictEqual(quote, '-# ↪ <@2>: [2d6 + 3](<https://discord.com/channels/7/10/55>)');
+  assert.match(result, /^`\d+` = \[\d\+\d\] \+ 3$/);
   assert.strictEqual(posts[0].url, 'https://discord.com/api/v10/webhooks/77/secret-link');
   assert.strictEqual(posts[0].username, 'Dados');
   assert.strictEqual(posts[0].allowed_mentions.parse.length, 0);
   assert.strictEqual(states.at(-1).status, 'online');
   assert.match(states.at(-1).invite, /client_id=9$/);
+});
+
+test('quotes the message in one line, with no formatting', async () => {
+  const { say } = await start({ ...SETTINGS, command: '!r' });
+  const quoted = {
+    '!r 2d6*2*3': '!r 2d6\\*2\\*3',
+    '!r  2d6\n+ 1': '!r 2d6 + 1',
+    '!r [x](y) <@3>': '!r x(y) \\<@3>',
+  };
+  for(const [content, shown] of Object.entries(quoted)) {
+    const [answer] = await say(content);
+    const lines = answer.split('\n');
+    assert.strictEqual(lines.length, 2, content);
+    assert.ok(lines[0].includes(`: [${shown}](<https:`), lines[0]);
+  }
 });
 
 test('an empty command stays quiet on normal chat', async () => {
@@ -86,9 +110,9 @@ test('stays quiet on its own messages and in other channels', async () => {
 
 test('a text command answers only the messages that start with it', async () => {
   const { say } = await start({ ...SETTINGS, command: '!r' });
-  assert.match((await say('!r 2d6'))[0], /^`\d+` = /);
-  assert.match((await say('!R 2d6'))[0], /^`\d+` = /);
-  assert.match((await say('!r 2d7'))[0], /^Não deu para rolar: /);
+  assert.match((await say('!r 2d6'))[0], /\n`\d+` = /);
+  assert.match((await say('!R 2d6'))[0], /\n`\d+` = /);
+  assert.match((await say('!r 2d7'))[0], /\nNão deu para rolar: /);
   assert.strictEqual((await say('2d6')).length, 0);
   assert.strictEqual((await say('!remind me')).length, 0);
 });

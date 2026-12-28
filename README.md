@@ -31,4 +31,4 @@ For example `(3d6+1d12)*2+1d100`
 | `2d6r2` | reroll once each result up to 2 |
 | `adv`, `dis` | advantage and disadvantage |
 
-The answer shows the dice that count and the total. With an empty command, a mistake gets no answer.
+The answer links to the message with the roll and shows the total and the dice that count. With an empty command, a mistake gets no answer.

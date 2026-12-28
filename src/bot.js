@@ -75,11 +75,24 @@ class Bot {
     const text = this.#command.answer(message.content);
     if(text === null) return;
     try {
-      await this.#webhook.post(text, this.#author);
+      await this.#webhook.post(`${Bot.#quote(message)}\n${text}`, this.#author);
     }
     catch(error) {
       this.#show('online', `Online, mas não consegui responder: ${error.message}`);
     }
+  }
+
+  /** Webhooks can't reply: a small line with who rolled and a link to that message instead. */
+  static #quote({ id, guild_id, channel_id, author, content }) {
+    const link = `https://discord.com/channels/${guild_id}/${channel_id}/${id}`;
+    return `-# ↪ <@${author.id}>: [${Bot.#plain(content)}](<${link}>)`;
+  }
+
+  /** The text in one line and with no formatting. Brackets go, because they would end the link. */
+  static #plain(content) {
+    const line = content.trim().replace(/\s+/g, ' ');
+    const noBrackets = line.replace(/[[\]]/g, '');
+    return noBrackets.replace(/[\\*_~|`<]/g, '\\$&');
   }
   //#endregion
 }
