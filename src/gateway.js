@@ -17,14 +17,14 @@ const OP = {
   HEARTBEAT_ACK  : 11,
 };
 
-/** Close codes that reconnecting can't fix. */
+/** Close codes that reconnecting can't fix, with the text for each. */
 const FATAL = {
-  4004: 'O Discord recusou o token: copie de novo na página Bot',
-  4010: 'O Discord recusou a conexão: shard inválido',
-  4011: 'O Discord recusou a conexão: o bot está em servidores demais',
-  4012: 'O Discord recusou a conexão: esta versão da API não funciona mais',
-  4013: 'O Discord recusou a conexão: intents inválidos',
-  4014: 'Ligue o "Message Content Intent" na página Bot: sem ele o bot não consegue ler as mensagens',
+  4004: 'refused.token',
+  4010: 'refused.shard',
+  4011: 'refused.servers',
+  4012: 'refused.version',
+  4013: 'refused.intents',
+  4014: 'refused.content',
 };
 
 class Gateway {
@@ -60,8 +60,8 @@ class Gateway {
     this.#socket = new WebSocket(GATEWAY_URL);
     this.#socket.onmessage = event => this.#receive(JSON.parse(event.data));
     this.#socket.onclose = event => this.#closed(event.code);
-    this.#socket.onerror = () => this.#reconnect('erro de conexão');
-    const giveUp = () => this.#reconnect('sem resposta');
+    this.#socket.onerror = () => this.#reconnect('lost.error');
+    const giveUp = () => this.#reconnect('lost.silent');
     this.#helloTimer = this.#clock.after(Gateway.HELLO_TIMEOUT, giveUp);
   }
 
@@ -90,10 +90,10 @@ class Gateway {
         this.#acknowledged = true;
         break;
       case OP.RECONNECT:
-        this.#reconnect('o Discord pediu');
+        this.#reconnect('lost.asked');
         break;
       case OP.INVALID_SESSION:
-        this.#reconnect('sessão recusada');
+        this.#reconnect('lost.session');
         break;
     }
   }
@@ -133,7 +133,7 @@ class Gateway {
   /** A beat that was never acknowledged means the connection is dead, even if it looks open. */
   #beat() {
     if(!this.#acknowledged) {
-      this.#reconnect('conexão perdida');
+      this.#reconnect('lost.beat');
       return;
     }
     this.#acknowledged = false;
@@ -148,19 +148,19 @@ class Gateway {
 
   //#region [ Reconnect ]
   #closed(code) {
-    const reason = FATAL[code];
-    if(!reason) {
-      this.#reconnect(`conexão fechada, código ${code}`);
+    const refusal = FATAL[code];
+    if(!refusal) {
+      this.#reconnect('lost.closed', { code });
       return;
     }
     this.#drop();
-    this.onFatal(reason);
+    this.onFatal(new Phrase(refusal));
   }
 
   /** Starts a new session: a missed command expires in 3 seconds, so there is nothing to resume. */
-  #reconnect(reason) {
+  #reconnect(cause, values) {
     this.#drop();
-    this.onOffline(reason, this.#retry / 1000);
+    this.onOffline(new Phrase(cause, values), this.#retry / 1000);
     this.#retryTimer = this.#clock.after(this.#retry, () => this.connect());
     this.#retry = Math.min(this.#retry * 2, Gateway.MAX_RETRY);
   }

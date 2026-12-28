@@ -1,26 +1,223 @@
 /** Rolls a formula with the Ikaros dice code and writes the answer. */
-const MAX_VALUES = 300;   // characters: a longer calculation shows only the total
+const MAX_VALUES = 300;    // characters: a longer calculation shows only the total
+const MAX_ANSWER = 1400;   // characters: color codes count too, and a message holds 2000
+const MAX_ROLLS = 50;      // of one formula, like "50#3d6"
+const MAX_DICE = 5000;     // of all of these rolls together: more would stop the page for a moment
 
-/** "`12` = [4+5] + 3", or just the total when the values would only repeat it. */
-function resultText(result) {
-  const total = `\`${result.total}\``;
-  const [values] = result.shown.split(' = ');
-  const repeatsTotal = values === String(result.total);
-  if(repeatsTotal || values.length > MAX_VALUES) return total;
-  return `${total} = ${values}`;
+/** Color codes of the "ansi" code blocks. Phones show the block without colors. */
+const COLOR = {
+  GREEN: '\u001b[1;32m',
+  RED  : '\u001b[1;31m',
+  RESET: '\u001b[0m',
+};
+const SIGNS = { '*': '×', '/': '÷' };
+
+//#region [ Colors ]
+/** The code of a color like "#FF8000". */
+function colorCode(hex) {
+  const red = parseInt(hex.slice(1, 3), 16);
+  const green = parseInt(hex.slice(3, 5), 16);
+  const blue = parseInt(hex.slice(5, 7), 16);
+  return `\u001b[1;38;2;${red};${green};${blue}m`;
+}
+
+/** Green for the highest face of the die, red for a 1. */
+function limitCode(die) {
+  if(die.value === die.sides) return COLOR.GREEN;
+  if(die.value === 1) return COLOR.RED;
+  return null;
+}
+
+/** The color of a rule comes before the one of the highest face and of a 1. */
+function codeOf(die, look) {
+  const ruleColor = look.ruleColors.get(die);
+  if(ruleColor) return colorCode(ruleColor);
+  return look.limits ? limitCode(die) : null;
+}
+
+function dieText(die, look) {
+  const code = codeOf(die, look);
+  return code === null ? String(die.value) : `${code}${die.value}${COLOR.RESET}`;
+}
+//#endregion
+
+//#region [ Roll ]
+/** Reads "5#3d6" as 5 times "3d6". Throws the mistakes. */
+function readFormula(text) {
+  const parts = text.match(/^\s*(\d+)\s*#(.*)$/s);
+  const [, times, formula] = parts ?? [text, '1', text];
+  const count = Number(times);
+  if(count < 1 || count > MAX_ROLLS) throw new UserError('roll.count', { max: MAX_ROLLS });
+  return { count, tree: DAE.Dice.parse(formula) };
+}
+
+/** Every roll of a formula: "5#3d6" has 5. `order`: ascending, descending, or null as they came. */
+function rollAll(text, order, rnd) {
+  const { count, tree } = readFormula(text);
+  const first = roll(tree, rnd);
+  const isTooMuch = count > 1 && first.diceCount * count > MAX_DICE;
+  if(isTooMuch) throw new UserError('roll.dice', { max: MAX_DICE });
+  const others = Array.from({ length: count - 1 }, () => roll(tree, rnd));
+  const rolls = [first, ...others];
+  if(order === 'ascending') rolls.sort((a, b) => a.total - b.total);
+  if(order === 'descending') rolls.sort((a, b) => b.total - a.total);
+  return rolls;
 }
 
 /**
- * @param {string} formula
- * @param {() => number} [rnd] - random source in [0, 1), for tests
- * @returns {{text: string, isRoll: boolean}} isRoll = false for a mistake or plain math
+ * @returns {{tree, total, plain, groups, diceCount}}
+ *   groups: the dice that count, for each part of the formula; diceCount: all of them, dropped too
  */
-function rollFormula(formula, rnd) {
+function roll(tree, rnd) {
+  const result = DAE.Dice.roll(tree, { rnd });
+  const [plain] = result.shown.split(' = ');
+  const groups = result.groups.map(group => {
+    const counted = group.rolls.filter(one => !one.drop);
+    return counted.map(one => ({ value: one.v, sides: group.sides }));
+  });
+  const diceCount = result.groups.reduce((sum, group) => sum + group.rolls.length, 0);
+  return { tree, total: result.total, plain, groups, diceCount };
+}
+
+/** The dice of a group, like "[6+1+4]". */
+function groupText(dice, look) {
+  if(dice.length === 0) return '0';
+  const values = dice.map(die => dieText(die, look)).join('+');
+  return dice.length > 1 ? `[${values}]` : values;
+}
+
+/** The formula with the rolled values in. `groups` gives the dice in the order of the formula. */
+function valuesText(node, groups, look) {
+  switch(node.t) {
+    case 'num' : return String(node.v);
+    case 'dice': return groupText(groups.next().value, look);
+    case 'neg' : return `-${valuesText(node.a, groups, look)}`;
+    case 'par' : return `(${valuesText(node.a, groups, look)})`;
+    default: {
+      const left = valuesText(node.a, groups, look);
+      const right = valuesText(node.b, groups, look);
+      const sign = SIGNS[node.op] ?? node.op;
+      return `${left} ${sign} ${right}`;
+    }
+  }
+}
+//#endregion
+
+//#region [ Write ]
+function shortText(rolled) {
+  return `= **${rolled.total}**`;
+}
+
+/**
+ * "[4+5] + 3" in a code block and "= 12" below, or just the total without dice.
+ * No line break after the block: Discord would show it as an empty line.
+ */
+function plainText(rolled) {
+  const hasBlock = rolled.groups.length > 0 && rolled.plain.length <= MAX_VALUES;
+  return hasBlock ? `\`\`\`\n${rolled.plain}\n\`\`\`${shortText(rolled)}` : shortText(rolled);
+}
+
+/** The same with the dice in color, when any of them has one. */
+function coloredText(rolled, look) {
+  const values = valuesText(rolled.tree, rolled.groups.values(), look);
+  const isPlain = values === rolled.plain || rolled.plain.length > MAX_VALUES;
+  return isPlain ? plainText(rolled) : `\`\`\`ansi\n${values}\n\`\`\`${shortText(rolled)}`;
+}
+
+/** "[4+5] + 3 = 12", with no code block. */
+function lineText(rolled) {
+  const isLong = rolled.plain.length > MAX_VALUES;
+  return isLong ? shortText(rolled) : `${rolled.plain} ${shortText(rolled)}`;
+}
+
+/** All in one spoiler. The signs of a note that could end it early, or start a code, are changed. */
+function hiddenText(text) {
+  const safe = text.replaceAll('|', '¦').replaceAll('`', '\'');
+  return `||${safe}||`;
+}
+
+/** What the rules add below a roll. */
+function extraLines(part, write, look) {
+  return part.extras.map(extra => extra.say ?? write(extra.rolled, look));
+}
+
+/** Only the results, in one line, and what the rules add. The last lines that don't fit are left out. */
+function totalsText(parts, after) {
+  const totals = parts.map(({ rolled }) => `**${rolled.total}**`);
+  const lines = parts.flatMap(part => extraLines(part, shortText));
+  const text = [`= ${totals.join(', ')}${after}`, ...lines].join('\n');
+  if(text.length <= MAX_ANSWER) return text;
+  const lastLine = text.lastIndexOf('\n', MAX_ANSWER);
+  return text.slice(0, lastLine === -1 ? MAX_ANSWER : lastLine);
+}
+
+/**
+ * Each roll with the note, and what the rules add below it, in the richest way that fits in
+ * a message. A hidden one has no code blocks: Discord doesn't always cover them, and would show
+ * the roll.
+ * @param {{rolled: object, colors: Map<object, string>, extras: object[]}[]} parts - one per roll
+ */
+function answerText(parts, { note, limits, hidden }) {
+  const after = note === '' ? '' : ` ${note}`;
+  const writers = hidden ? [lineText, shortText] : [coloredText, plainText, shortText];
+  for(const write of writers) {
+    const lines = parts.flatMap(part => {
+      const look = { limits, ruleColors: part.colors };
+      return [write(part.rolled, look) + after, ...extraLines(part, write, look)];
+    });
+    const text = lines.join('\n');
+    if(text.length <= MAX_ANSWER) return text;
+  }
+  return totalsText(parts, after);
+}
+//#endregion
+
+/** The roll and say commands of the rules, done. One that is empty or wrong is left out. */
+function doExtras(commands, order, rnd) {
+  const extras = [];
+  for(const command of commands) {
+    if(command.type === 'say' && command.text.trim() !== '') extras.push({ say: command.text });
+    if(command.type === 'roll' && isFormula(command.formula)) {
+      const rolls = rollAll(command.formula, order, rnd);
+      extras.push(...rolls.map(rolled => ({ rolled })));
+    }
+  }
+  return extras;
+}
+
+/**
+ * The rules look at each roll of the formula on its own. The mark is the last one of them, and
+ * one hidden roll hides the whole answer.
+ * @param {string} formula
+ * @param {object} [options]
+ * @param {boolean} [options.colors] - green for the highest face of a die and red for a 1
+ * @param {string} [options.note] - a text to go after the result
+ * @param {string|null} [options.order] - of the rolls of "5#3d6", see rollAll
+ * @param {object[]} [options.rules] - the rules for this roll, see rules.js
+ * @param {() => number} [options.rnd] - random source in [0, 1), for tests
+ * @returns {{text: string, mark: string|null, hidden: boolean, isRoll: boolean}}
+ *   mark: a color for the side of the answer; hidden: if the text is in a spoiler;
+ *   isRoll: false for a mistake or plain math
+ */
+function rollFormula(formula, options = {}) {
+  const { colors = true, note = '', order = null, rules = [], rnd } = options;
   try {
-    const result = DAE.Dice.roll(formula, { rnd });
-    return { text: resultText(result), isRoll: result.groups.length > 0 };
+    const rolls = rollAll(formula, order, rnd);
+    const isRoll = rolls[0].groups.length > 0;
+    const parts = rolls.map(rolled => {
+      const { total, groups } = rolled;
+      const effects = runRules(isRoll ? rules : [], { dice: groups.flat(), total });
+      return { rolled, ...effects, extras: doExtras(effects.extras, order, rnd) };
+    });
+    const marks = parts.map(part => part.mark).filter(Boolean);
+    const mark = marks.at(-1) ?? null;
+    const hidden = parts.some(part => part.hidden);
+    const text = answerText(parts, { note, limits: colors, hidden });
+    return { text: hidden ? hiddenText(text) : text, mark, hidden, isRoll };
   }
   catch(error) {
-    return { text: `Não deu para rolar: ${translateError(error.message)}`, isRoll: false };
+    const reason = error.phrase ?? translateError(error.message);
+    const text = Language.text('roll.failed', { reason });
+    return { text, mark: null, hidden: false, isRoll: false };
   }
 }

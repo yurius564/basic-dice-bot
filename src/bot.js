@@ -1,10 +1,13 @@
 /** The dice bot: reads the channel with the bot's token and answers through the webhook. */
 class Bot {
   static #INVITE_URL = 'https://discord.com/oauth2/authorize?scope=bot&permissions=1024';   // see the channels
-  static #OFF = { status: 'off', message: 'Desligado', invite: null };
+  static #OFF = { status: 'off', message: new Phrase('status.off'), invite: null };
 
-  /** Called with each new state. status: off, connecting, online or error. */
+  /** Called with each new state. status: off, connecting, online or error. message: a Phrase. */
   onChange = () => {};
+
+  /** Colors, notes, order and rules, see Command.answer. They can change while the bot runs. */
+  options = {};
 
   #clock;
   #gateway = null;
@@ -21,18 +24,18 @@ class Bot {
   async start(settings) {
     this.stop();
     try {
-      if(settings.token === '') throw new Error('Falta o token');
+      if(settings.token === '') throw new UserError('error.noToken');
       this.#command = new Command(settings.command);
       const webhook = new Webhook(settings.webhook, this.#clock);
       this.#webhook = webhook;
-      this.#show('connecting', 'Conectando...');
+      this.#show('connecting', new Phrase('status.connecting'));
       await webhook.load();
       const wasStopped = this.#webhook !== webhook;
       if(!wasStopped) this.#connect(settings.token);
     }
     catch(error) {
       const isOffline = error instanceof TypeError;
-      this.#show('error', isOffline ? 'Sem conexão com o Discord' : error.message);
+      this.#show('error', isOffline ? new Phrase('status.noNetwork') : Bot.#reason(error));
     }
   }
 
@@ -47,6 +50,11 @@ class Bot {
     this.onChange({ status, message, invite: this.#invite });
   }
 
+  /** The text of a known mistake, or whatever the browser says about the others. */
+  static #reason(error) {
+    return error.phrase ?? error.message;
+  }
+
   //#region [ Discord ]
   #connect(token) {
     this.#gateway = new Gateway(token, this.#clock);
@@ -54,7 +62,7 @@ class Bot {
     this.#gateway.onMessage = message => this.#answer(message);
     this.#gateway.onFatal = reason => this.#show('error', reason);
     this.#gateway.onOffline = (reason, seconds) => {
-      this.#show('connecting', `Sem conexão (${reason}), tentando de novo em ${seconds} s`);
+      this.#show('connecting', new Phrase('status.retry', { reason, seconds }));
     };
     this.#gateway.connect();
   }
@@ -66,26 +74,39 @@ class Bot {
       avatar: hasAvatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png` : null,
     };
     this.#invite = `${Bot.#INVITE_URL}&client_id=${application.id}`;
-    this.#show('online', `Online como ${user.username}`);
+    this.#show('online', new Phrase('status.online', { name: user.username }));
   }
 
   async #answer(message) {
     const isOwn = message.webhook_id === this.#webhook.id;
     if(isOwn || message.channel_id !== this.#webhook.channel) return;
-    const text = this.#command.answer(message.content);
-    if(text === null) return;
+    const answer = this.#command.answer(message.content, this.options, namesOf(message));
+    if(answer === null) return;
     try {
-      await this.#webhook.post(`${Bot.#quote(message)}\n${text}`, this.#author);
+      await this.#webhook.post(Bot.#reply(message, answer), this.#author);
     }
     catch(error) {
-      this.#show('online', `Online, mas não consegui responder: ${error.message}`);
+      const reason = Bot.#reason(error);
+      this.#show('online', new Phrase('status.unanswered', { reason }));
     }
   }
 
-  /** Webhooks can't reply: a small line with who rolled and a link to that message instead. */
-  static #quote({ id, guild_id, channel_id, author, content }) {
+  /** Only an embed can have a colored side, so a marked answer goes inside one. */
+  static #reply(message, { text, mark, hidden }) {
+    const quote = Bot.#quote(message, hidden);
+    if(mark === null) return { content: `${quote}\n${text}` };
+    const color = parseInt(mark.slice(1), 16);
+    return { content: quote, embeds: [{ description: text, color }] };
+  }
+
+  /**
+   * Webhooks can't reply: a small line with who rolled and a link to that message instead.
+   * The message can have words of the answer, so a hidden one has it in a spoiler.
+   */
+  static #quote({ id, guild_id, channel_id, author, content }, hidden) {
     const link = `https://discord.com/channels/${guild_id}/${channel_id}/${id}`;
-    return `-# ↪ <@${author.id}>: [${Bot.#plain(content)}](<${link}>)`;
+    const quoted = `[${Bot.#plain(content)}](<${link}>)`;
+    return `-# ↪ <@${author.id}>: ${hidden ? `||${quoted}||` : quoted}`;
   }
 
   /** The text in one line and with no formatting. Brackets go, because they would end the link. */

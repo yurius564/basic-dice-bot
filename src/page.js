@@ -1,8 +1,21 @@
 /** The page: keeps the settings in localStorage, starts and stops the bot, and shows its state. */
 const STORAGE_KEY = 'basic-dice-bot';
+const LANGUAGE_KEY = 'basic-dice-bot-language';
+const OPTIONS_KEY = 'basic-dice-bot-options';
 const DEFAULTS = { token: '', command: '', webhook: '' };
+const DEFAULT_OPTIONS = {
+  colors: true,
+  notes: false,
+  sorted: false,
+  order: 'ascending',
+  rules: [],
+};
 const FORMULA = '2d6+3';
 
+const $language = document.getElementById('language');
+const $languageFlag = document.getElementById('language-flag');
+const $languageLabel = document.getElementById('language-label');
+const $tabs = document.querySelectorAll('[data-tab]');
 const $settings = document.getElementById('settings');
 const $status = document.getElementById('status');
 const $token = document.getElementById('token');
@@ -16,8 +29,60 @@ const $inviteWait = document.getElementById('invite-wait');
 const $inviteReady = document.getElementById('invite-ready');
 const $invite = document.getElementById('invite');
 const $example = document.getElementById('example');
+const $colors = document.getElementById('colors');
+const $notes = document.getElementById('notes');
+const $sorted = document.getElementById('sorted');
+const $order = document.getElementById('order');
+const $rules = document.getElementById('rules');
+const $addRule = document.getElementById('add-rule');
+const $removal = document.getElementById('removal');
+const $removalCancel = document.getElementById('removal-cancel');
+const $removalConfirm = document.getElementById('removal-confirm');
 
 const bot = new Bot(new Clock());
+const rulesEditor = new RulesEditor($rules, {
+  command: () => readSettings().command,
+  onChange: changeOptions,
+  askRemoval,
+});
+let removeRule = null;   // what the dialog does when confirmed
+let state = { status: 'off', message: new Phrase('status.off') };
+
+//#region [ Language ]
+function showLanguage() {
+  const { code, label, flag } = Language.current;
+  document.documentElement.lang = code;
+  $languageFlag.src = flag;
+  $languageLabel.textContent = label;
+  $language.title = Language.text('page.language');
+  for(const $element of document.querySelectorAll('[data-text]')) {
+    $element.innerHTML = Language.text($element.dataset.text);
+  }
+  for(const $image of document.querySelectorAll('[data-alt]')) {
+    $image.alt = Language.text($image.dataset.alt);
+  }
+  showHints();
+  showState();
+  rulesEditor.show();
+}
+
+function switchLanguage() {
+  Language.next();
+  localStorage.setItem(LANGUAGE_KEY, Language.current.code);
+  showLanguage();
+}
+//#endregion
+
+//#region [ Tabs ]
+/** Shows the section with this id and hides the ones of the other tabs. */
+function openTab(id) {
+  for(const $tab of $tabs) {
+    const isOpen = $tab.dataset.tab === id;
+    $tab.setAttribute('aria-current', isOpen);
+    document.getElementById($tab.dataset.tab).hidden = !isOpen;
+  }
+}
+//#endregion
 
 //#region [ Settings ]
 function loadSettings() {
@@ -41,27 +106,64 @@ function saveSettings() {
 }
 //#endregion
 
-//#region [ Hints ]
-/** @returns {{text: string, wrong: boolean}} */
-function webhookHint(webhook) {
-  const isWrong = webhook !== '' && !Webhook.LINK.test(webhook);
-  if(isWrong) return { text: 'Isto não é o link de um webhook.', wrong: true };
-  return { text: 'O bot lê e responde no canal deste webhook.', wrong: false };
+//#region [ Advanced config ]
+function loadOptions() {
+  const saved = localStorage.getItem(OPTIONS_KEY);
+  const options = saved === null ? DEFAULT_OPTIONS : { ...DEFAULT_OPTIONS, ...JSON.parse(saved) };
+  $colors.checked = options.colors;
+  $notes.checked = options.notes;
+  $sorted.checked = options.sorted;
+  $order.value = options.order;
+  $order.disabled = !options.sorted;
+  rulesEditor.rules = [...options.rules];
+  bot.options = readOptions();
 }
 
-/** @returns {{text: string, wrong: boolean}} */
+function readOptions() {
+  return {
+    colors: $colors.checked,
+    notes: $notes.checked,
+    sorted: $sorted.checked,
+    order: $order.value,
+    rules: rulesEditor.rules,
+  };
+}
+
+/** The options are saved and used at once, with no need to start the bot again. */
+function changeOptions() {
+  $order.disabled = !$sorted.checked;
+  bot.options = readOptions();
+  localStorage.setItem(OPTIONS_KEY, JSON.stringify(bot.options));
+}
+
+function askRemoval(onConfirm) {
+  removeRule = onConfirm;
+  $removal.showModal();
+}
+
+function confirmRemoval() {
+  $removal.close();
+  removeRule();
+}
+//#endregion
+
+//#region [ Hints ]
+/** @returns {{key: string, wrong: boolean}} */
+function webhookHint(webhook) {
+  const isWrong = webhook !== '' && !Webhook.LINK.test(webhook);
+  if(isWrong) return { key: 'error.webhookLink', wrong: true };
+  return { key: 'field.webhook.hint', wrong: false };
+}
+
+/** @returns {{key: string, wrong: boolean}} */
 function commandHint(command) {
-  if(command === '') {
-    return { text: 'Vazio: rola toda mensagem que for uma fórmula com dados.', wrong: false };
-  }
-  if(command.startsWith('/')) {
-    return { text: 'Não pode começar com /. Use outro texto, como !r.', wrong: true };
-  }
-  return { text: 'Rola as mensagens que começam com este texto.', wrong: false };
+  if(command === '') return { key: 'field.command.all', wrong: false };
+  if(command.startsWith('/')) return { key: 'field.command.slash', wrong: true };
+  return { key: 'field.command.hint', wrong: false };
 }
 
 function showHint($hint, hint) {
-  $hint.textContent = hint.text;
+  $hint.textContent = Language.text(hint.key);
   $hint.classList.toggle('wrong', hint.wrong);
 }
 
@@ -74,7 +176,7 @@ function showHints() {
 //#endregion
 
 //#region [ Bot ]
-function showState(state) {
+function showState() {
   const isOnline = state.status === 'online';
   const isRunning = isOnline || state.status === 'connecting';
   $status.textContent = state.message;
@@ -83,6 +185,11 @@ function showState(state) {
   $inviteWait.hidden = isOnline;
   $inviteReady.hidden = !isOnline;
   if(isOnline) $invite.href = state.invite;
+}
+
+function changeState(newState) {
+  state = newState;
+  showState();
 }
 
 /** Two tabs would answer everything twice: true only for the first one, until it closes. */
@@ -102,7 +209,7 @@ async function open() {
   const isFirst = await claimBot();
   if(!isFirst) {
     $start.disabled = true;
-    showState({ status: 'error', message: 'O bot já está aberto em outra aba' });
+    changeState({ status: 'error', message: new Phrase('status.otherTab') });
     return;
   }
   const settings = readSettings();
@@ -111,15 +218,30 @@ async function open() {
 }
 //#endregion
 
-bot.onChange = showState;
+bot.onChange = changeState;
+$language.addEventListener('click', switchLanguage);
+for(const $tab of $tabs) {
+  $tab.addEventListener('click', () => openTab($tab.dataset.tab));
+}
 $settings.addEventListener('input', showHints);
+$command.addEventListener('input', () => rulesEditor.show());
 $settings.addEventListener('submit', event => {
   event.preventDefault();
   saveSettings();
   bot.start(readSettings());
 });
 $stop.addEventListener('click', () => bot.stop());
+$colors.addEventListener('change', changeOptions);
+$notes.addEventListener('change', changeOptions);
+$sorted.addEventListener('change', changeOptions);
+$order.addEventListener('change', changeOptions);
+$addRule.addEventListener('click', () => rulesEditor.add());
+$removalCancel.addEventListener('click', () => $removal.close());
+$removalConfirm.addEventListener('click', confirmRemoval);
 
+Language.choose(localStorage.getItem(LANGUAGE_KEY));
 loadSettings();
-showHints();
+loadOptions();
+showLanguage();
+openTab('bot');
 open();

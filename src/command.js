@@ -5,27 +5,32 @@ class Command {
   #prefix;
 
   constructor(prefix) {
-    if(prefix.startsWith('/')) throw new Error('O comando não pode começar com /');
+    if(prefix.startsWith('/')) throw new UserError('error.slash');
     this.#prefix = prefix;
   }
 
-  /** The answer to a message, or null when it is not for the bot. */
-  answer(content) {
-    const formula = this.#formulaIn(content);
-    if(formula === null || formula.length > Command.MAX_FORMULA) return null;
-    const { text, isRoll } = rollFormula(formula);
-    const isChat = this.#prefix === '' && !isRoll;
-    return isChat ? null : text;
-  }
-
-  /** The text after the prefix, or null. A prefix that ends in a letter needs a space after it. */
-  #formulaIn(content) {
-    const prefix = this.#prefix;
-    const start = content.slice(0, prefix.length);
-    if(start.toLowerCase() !== prefix.toLowerCase()) return null;
-    const rest = content.slice(prefix.length);
-    const endsInLetter = /[\p{L}\p{N}]$/u.test(prefix);
-    const isLongerWord = endsInLetter && /^\S/.test(rest);
-    return isLongerWord ? null : rest;
+  /**
+   * The answer to a message, or null when it is not for the bot.
+   * @param {object} [options]
+   * @param {boolean} [options.colors] - the highest face of a die in green and a 1 in red
+   * @param {boolean} [options.notes] - if the text after the formula goes after the result
+   * @param {boolean} [options.sorted] - if the rolls of "5#3d6" are sorted by result
+   * @param {'ascending'|'descending'} [options.order] - when they are sorted
+   * @param {object[]} [options.rules] - all of them, see rules.js
+   * @param {string[]} [names] - the ones of who sent the message, see namesOf
+   * @returns {{text: string, mark: string|null, hidden: boolean}|null}
+   */
+  answer(content, options = {}, names = []) {
+    const text = textAfter(content, this.#prefix);
+    if(text === null || text.length > Command.MAX_FORMULA) return null;
+    const { formula, note, rules } = readMessage(text, options.rules ?? [], options.notes);
+    const answer = rollFormula(formula, {
+      colors: options.colors,
+      note,
+      order: options.sorted ? options.order : null,
+      rules: rules.filter(rule => isForUser(rule, names)),
+    });
+    const isChat = this.#prefix === '' && !answer.isRoll;
+    return isChat ? null : answer;
   }
 }

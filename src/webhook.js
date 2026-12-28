@@ -11,7 +11,7 @@ class Webhook {
 
   constructor(link, clock) {
     const parts = link.match(Webhook.LINK);
-    if(parts === null) throw new Error('Isto não é o link de um webhook');
+    if(parts === null) throw new UserError('error.webhookLink');
     const [, id, token] = parts;
     this.id = id;
     this.#url = `https://discord.com/api/v10/webhooks/${id}/${token}`;
@@ -21,15 +21,18 @@ class Webhook {
   /** Finds out which channel the webhook belongs to. */
   async load() {
     const response = await fetch(this.#url);
-    if(!response.ok) throw new Error('O Discord não achou o webhook: copie o link de novo');
+    if(!response.ok) throw new UserError('error.webhookMissing');
     const webhook = await response.json();
     this.channel = webhook.channel_id;
   }
 
-  /** @param {{name: string, avatar: string|null}} author - who the message appears to be from */
-  async post(text, author) {
+  /**
+   * @param {{content: string, embeds?: object[]}} answer
+   * @param {{name: string, avatar: string|null}} author - who the message appears to be from
+   */
+  async post(answer, author) {
     const message = {
-      content: text,
+      ...answer,
       username: author.name,
       avatar_url: author.avatar,
       allowed_mentions: { parse: [] },
@@ -40,7 +43,7 @@ class Webhook {
       await new Promise(resolve => this.#clock.after(retry_after * 1000, resolve));
       response = await this.#send(message);
     }
-    if(!response.ok) throw new Error(`o Discord respondeu ${response.status}`);
+    if(!response.ok) throw new UserError('error.discord', { status: response.status });
   }
 
   #send(message) {

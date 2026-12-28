@@ -19,8 +19,9 @@ const TRANSLATIONS = [
   },
 ];
 
-/** The message in Portuguese, or as it came when it is not a known one. */
+/** The message in the current language, or as it came when it is not a known one. */
 function translateError(message) {
+  if(Language.current.code === 'en') return message;
   const known = TRANSLATIONS.find(entry => entry.english.test(message));
   if(!known) return message;
   return message.replace(known.english, known.portuguese);

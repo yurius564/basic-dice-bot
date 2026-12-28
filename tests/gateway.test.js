@@ -120,7 +120,7 @@ test('stops on a refused token', t => {
   gateway.onFatal = text => { reason = text; };
   sockets[0].onclose({ code: 4004 });
   t.mock.timers.tick(Gateway.MAX_RETRY);
-  assert.match(reason, /token/);
+  assert.match(String(reason), /token/);
   assert.strictEqual(sockets.length, 1);
 });
 

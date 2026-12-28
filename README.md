@@ -2,7 +2,7 @@
 Discord bot that rolls dice formulas. It runs in a web page and works while the page is open. Nothing to install.
 
 ## Setup
-Open `index.html` in the browser and follow the steps on the page, in Portuguese. The next time, it starts with the saved settings.
+Open `index.html` in the browser and follow the step by step on the page. The button at the top right switches between Portuguese and English, on the page and in the answers. The next time, it starts with the saved settings.
 
 The bot reads the channel with its token and answers through a webhook of the channel.
 
@@ -18,6 +18,29 @@ On the page, saved in the browser's localStorage.
 
 Turn on **Message Content Intent** on the Bot page, so the bot can read the messages.
 
+## Rules
+In the **Configurações avançadas** tab. When the dice pass the test of a rule, its commands run, for example:
+
+```
+When any D20 rolls == 20
+  Color #FF0000 all D20 == 20
+  Mark  #FFFF00
+  Roll  3d6
+  Say   CRITICAL
+```
+
+The trigger and Color can have a second check, joined by `and` or `or`.
+
+| Command | What it does |
+|---|---|
+| Color | paints the dice that pass its own test. Only on computers |
+| Mark | paints the side of the answer |
+| Hide | covers the whole answer with a spoiler: the quoted message, the rolls and the texts. The dice have no colors in it |
+| Roll | one more roll in the same message. It starts no rule |
+| Say | a text below the result |
+
+A rule with a prefix runs only for the messages that have it: with the prefix `atk`, `!r atk 3d6`. One with a user, like `@User`, runs only when that person rolls. The user can be the username, the shown name, the name in the server or the ID.
+
 ## Formulas
 For example `(3d6+1d12)*2+1d100`
 
@@ -30,5 +53,8 @@ For example `(3d6+1d12)*2+1d100`
 | `d6!` | roll again and add on the highest face |
 | `2d6r2` | reroll once each result up to 2 |
 | `adv`, `dis` | advantage and disadvantage |
+| `5#3d6` | roll `3d6` 5 times, each with its own result and rules. Up to 50 |
 
-The answer links to the message with the roll and shows the total and the dice that count. With an empty command, a mistake gets no answer.
+The answer links to the message with the roll and shows the dice that count, then the total in bold. The highest face of a die is green and a 1 is red; Discord shows these colors only on computers, and the **Configurações avançadas** tab turns them off. With an empty command, a mistake gets no answer.
+
+With **Texto depois do resultado** on, in the same tab, a text after the formula goes next to the result: `!r 3d6 + 8 of fire` answers `= 20 of fire`. **Ordenar rolagens múltiplas** sorts the rolls of `5#3d6` by result.

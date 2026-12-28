@@ -9,143 +9,183 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- data-text and data-alt: keys of the texts in src/texts -->
   <main>
     <header>
       <img src="images/dice.png" alt="">
-      <div>
-        <h1>Basic Dice Bot</h1>
-        <p>Bot do Discord que rola dados. Funciona enquanto esta página estiver aberta.</p>
-      </div>
+      <h1>Basic Dice Bot</h1>
+      <button id="language" type="button">
+        <img id="language-flag" alt="">
+        <span id="language-label"></span>
+      </button>
+      <p data-text="page.about"></p>
     </header>
 
-    <form id="settings" class="card">
-      <p id="status" class="status" data-status="off">Desligado</p>
+    <nav class="tabs">
+      <button type="button" data-tab="bot" data-text="tab.bot"></button>
+      <button type="button" data-tab="advanced" data-text="tab.advanced"></button>
+    </nav>
 
-      <div class="field">
-        <label for="token">Token</label>
-        <input id="token" type="password" autocomplete="off" spellcheck="false">
-        <p class="hint">Fica salvo só neste navegador. É a senha do bot: não mande para ninguém.</p>
-      </div>
-      <div class="field">
-        <label for="webhook">Link do webhook</label>
-        <input id="webhook" type="password" autocomplete="off" spellcheck="false">
-        <p id="webhook-hint" class="hint"></p>
-      </div>
-      <div class="field">
-        <label for="command">Comando</label>
-        <input id="command" type="text" autocomplete="off" spellcheck="false">
-        <p id="command-hint" class="hint"></p>
-      </div>
+    <section id="bot">
+      <form id="settings" class="card">
+        <p id="status" class="status"></p>
 
-      <div class="actions">
-        <button id="start" class="primary" type="submit">Salvar e ligar</button>
-        <button id="stop" type="button" disabled>Desligar</button>
-      </div>
-    </form>
-
-    <h2 class="section">Passo a passo</h2>
-    <p>Os passos 1 a 6 são só na primeira vez.</p>
-    <ol class="steps">
-      <li class="card">
-        <h3>Criar o bot</h3>
-        <p>
-          Abra
-          <a href="https://discord.com/developers/applications?new_application=true" target="_blank" rel="noopener">criar aplicação</a>
-          no portal do Discord, escolha um nome, aceite os termos e clique em <b>Create</b>.
-        </p>
-        <img src="images/create-app.png" alt="Janela Create a new app, com o nome, os termos e o botão Create">
-      </li>
-
-      <li class="card">
-        <h3>Copiar o token</h3>
-        <p>
-          Abra a
-          <a href="https://discord.com/developers/applications/select/bot" target="_blank" rel="noopener">página Bot</a>,
-          escolha a sua aplicação e confira se está em <b>Bot</b> no menu da esquerda.
-        </p>
-        <p>
-          Em <b>Token</b>, clique em <b>Reset Token</b> e confirme. Copie o token, que só aparece
-          uma vez, e cole no campo <b>Token</b> desta página.
-        </p>
-        <p class="note">
-          Não use o <b>Client Secret</b> da página <b>OAuth2</b>: é outra chave, e o Discord recusa.
-        </p>
-        <p>
-          Na mesma página, ligue o <b>Message Content Intent</b> e clique em <b>Save Changes</b>.
-          Sem isso o bot não consegue ler as mensagens.
-        </p>
-      </li>
-
-      <li class="card">
-        <h3>Criar o webhook</h3>
-        <p>
-          No Discord, clique na engrenagem do canal (<b>Editar canal</b>) e abra <b>Integrações</b>.
-        </p>
-        <div class="pair">
-          <img src="images/edit-channel.png" alt="Lista de canais com a engrenagem Editar canal marcada">
-          <img src="images/integrations.png" alt="Menu do canal com Integrações marcado">
+        <div class="field">
+          <label for="token" data-text="field.token"></label>
+          <input id="token" type="password" autocomplete="off" spellcheck="false">
+          <p class="hint" data-text="field.token.hint"></p>
         </div>
-        <p>Clique em <b>Criar webhook</b>.</p>
-        <img src="images/create-webhook.png" alt="Webhooks, com o botão Criar webhook marcado">
-        <p>
-          Abra o webhook criado, clique em <b>Copiar URL do webhook</b> e cole no campo
-          <b>Link do webhook</b>.
-        </p>
-        <img src="images/copy-webhook.png" alt="Webhook criado, com o botão Copiar URL do webhook marcado">
-        <p>
-          O bot lê e responde no canal do webhook. Para usar outro canal, mude o <b>Canal</b>
-          do webhook no Discord, salve, e clique em <b>Salvar e ligar</b> de novo nesta página.
-        </p>
-        <p>Quem tem o link do webhook pode escrever no canal: não mande para ninguém.</p>
-      </li>
+        <div class="field">
+          <label for="webhook" data-text="field.webhook"></label>
+          <input id="webhook" type="password" autocomplete="off" spellcheck="false">
+          <p id="webhook-hint" class="hint"></p>
+        </div>
+        <div class="field">
+          <label for="command" data-text="field.command"></label>
+          <input id="command" type="text" autocomplete="off" spellcheck="false">
+          <p id="command-hint" class="hint"></p>
+        </div>
 
-      <li class="card">
-        <h3>Escolher como rolar</h3>
-        <p>
-          Em <b>Comando</b>, use um texto como <code>!r</code>, ou deixe vazio para rolar
-          toda mensagem que for uma fórmula com dados.
-        </p>
-      </li>
+        <div class="actions">
+          <button id="start" class="primary" type="submit" data-text="button.start"></button>
+          <button id="stop" type="button" data-text="button.stop" disabled></button>
+        </div>
+      </form>
 
-      <li class="card">
-        <h3>Ligar</h3>
-        <p>Clique em <b>Salvar e ligar</b> e espere aparecer <b>Online</b>.</p>
-      </li>
+      <details class="guide">
+        <summary>
+          <h2 data-text="guide.title"></h2>
+          <svg viewBox="0 0 448 512" aria-hidden="true">
+            <!-- Font Awesome Free 7.3.1, https://fontawesome.com/license/free (CC BY 4.0) -->
+            <path fill="currentColor" d="M201.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L224 338.7 54.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z"/>
+          </svg>
+        </summary>
 
-      <li class="card">
-        <h3>Adicionar ao servidor</h3>
-        <p id="invite-wait">O link de convite aparece aqui quando o bot estiver online.</p>
-        <p id="invite-ready" hidden>
-          Abra o <a id="invite" target="_blank" rel="noopener">link de convite</a>,
-          escolha o servidor e autorize.
-        </p>
-        <p>
-          Você precisa da permissão <b>Gerenciar servidor</b>. Se o canal for privado,
-          adicione o bot em <b>Editar canal &gt; Permissões</b>.
-        </p>
-      </li>
+        <p data-text="guide.about"></p>
+        <ol class="steps">
+          <li class="card">
+            <h3 data-text="guide.create.title"></h3>
+            <p data-text="guide.create.open"></p>
+            <img src="images/create-app.png" data-alt="guide.create.image">
+          </li>
 
-      <li class="card">
-        <h3>Rolar</h3>
-        <p>Escreva no canal:</p>
-        <pre id="example"></pre>
-        <p>
-          Da próxima vez, é só abrir esta página: o bot liga com o que está salvo.
-          Para desligar, feche a página.
-        </p>
-      </li>
-    </ol>
+          <li class="card">
+            <h3 data-text="guide.token.title"></h3>
+            <p data-text="guide.token.open"></p>
+            <p data-text="guide.token.copy"></p>
+            <p class="note" data-text="guide.token.note"></p>
+            <p data-text="guide.token.intent"></p>
+          </li>
+
+          <li class="card">
+            <h3 data-text="guide.webhook.title"></h3>
+            <p data-text="guide.webhook.open"></p>
+            <div class="pair">
+              <img src="images/edit-channel.png" data-alt="guide.webhook.gearImage">
+              <img src="images/integrations.png" data-alt="guide.webhook.menuImage">
+            </div>
+            <p data-text="guide.webhook.create"></p>
+            <img src="images/create-webhook.png" data-alt="guide.webhook.newImage">
+            <p data-text="guide.webhook.copy"></p>
+            <img src="images/copy-webhook.png" data-alt="guide.webhook.copyImage">
+            <p data-text="guide.webhook.channel"></p>
+            <p data-text="guide.webhook.private"></p>
+          </li>
+
+          <li class="card">
+            <h3 data-text="guide.command.title"></h3>
+            <p data-text="guide.command.text"></p>
+          </li>
+
+          <li class="card">
+            <h3 data-text="guide.start.title"></h3>
+            <p data-text="guide.start.text"></p>
+          </li>
+
+          <li class="card">
+            <h3 data-text="guide.invite.title"></h3>
+            <p id="invite-wait" data-text="guide.invite.wait"></p>
+            <p id="invite-ready" hidden>
+              <a id="invite" target="_blank" rel="noopener" data-text="guide.invite.link"></a><span data-text="guide.invite.then"></span>
+            </p>
+            <p data-text="guide.invite.needs"></p>
+          </li>
+
+          <li class="card">
+            <h3 data-text="guide.roll.title"></h3>
+            <p data-text="guide.roll.write"></p>
+            <pre id="example"></pre>
+            <p data-text="guide.roll.next"></p>
+          </li>
+        </ol>
+      </details>
+    </section>
+
+    <section id="advanced" hidden>
+      <div class="card option">
+        <div>
+          <label for="colors" data-text="option.colors"></label>
+          <p class="hint" data-text="option.colors.hint"></p>
+        </div>
+        <input id="colors" type="checkbox" role="switch">
+      </div>
+      <div class="card option">
+        <div>
+          <label for="notes" data-text="option.notes"></label>
+          <p class="hint" data-text="option.notes.hint"></p>
+        </div>
+        <input id="notes" type="checkbox" role="switch">
+      </div>
+      <div class="card option">
+        <div>
+          <div class="choice">
+            <label id="sorted-label" for="sorted" data-text="option.sorted"></label>
+            <select id="order" aria-labelledby="sorted-label">
+              <option value="ascending" data-text="option.order.ascending"></option>
+              <option value="descending" data-text="option.order.descending"></option>
+            </select>
+          </div>
+          <p class="hint" data-text="option.sorted.hint"></p>
+        </div>
+        <input id="sorted" type="checkbox" role="switch">
+      </div>
+
+      <h2 data-text="rules.title"></h2>
+      <p class="about" data-text="rules.about"></p>
+      <div id="rules"></div>
+      <button id="add-rule" type="button">
+        <svg viewBox="0 0 448 512" aria-hidden="true">
+          <!-- Font Awesome Free 7.3.1, https://fontawesome.com/license/free (CC BY 4.0) -->
+          <path fill="currentColor" d="M256 64c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 160-160 0c-17.7 0-32 14.3-32 32s14.3 32 32 32l160 0 0 160c0 17.7 14.3 32 32 32s32-14.3 32-32l0-160 160 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-160 0 0-160z"/>
+        </svg>
+        <span data-text="rules.add"></span>
+      </button>
+    </section>
   </main>
+
+  <dialog id="removal" class="card" closedby="any" aria-labelledby="removal-question">
+    <p id="removal-question" data-text="removal.question"></p>
+    <div class="buttons">
+      <button id="removal-cancel" type="button" data-text="removal.cancel" autofocus></button>
+      <button id="removal-confirm" class="danger" type="button" data-text="removal.confirm"></button>
+    </div>
+  </dialog>
 
   <script src="vendor/ikaros/core.js"></script>
   <script src="vendor/ikaros/scale.js"></script>
+  <script src="src/language.js"></script>
+  <script src="src/texts/pt-br.js"></script>
+  <script src="src/texts/en.js"></script>
   <script src="src/errors.js"></script>
+  <script src="src/words.js"></script>
+  <script src="src/rules.js"></script>
   <script src="src/dice.js"></script>
   <script src="src/command.js"></script>
   <script src="src/clock.js"></script>
   <script src="src/gateway.js"></script>
   <script src="src/webhook.js"></script>
   <script src="src/bot.js"></script>
+  <script src="src/rules-editor.js"></script>
   <script src="src/page.js"></script>
 </body>
 </html>

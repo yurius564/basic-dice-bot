@@ -42,14 +42,15 @@ async function start(settings = SETTINGS, replies = []) {
   const bot = new Bot(clock);
   bot.onChange = state => states.push(state);
   await bot.start(settings);
-  const say = async (content, { channel = '10', webhook } = {}) => {
+  const say = async (content, { channel = '10', webhook, member } = {}) => {
     const before = posts.length;
     const message = {
       id: '55',
       guild_id: '7',
       channel_id: channel,
       webhook_id: webhook,
-      author: { id: '2' },
+      author: { id: '2', username: 'ana' },
+      member,
       content,
     };
     sockets[0].say('MESSAGE_CREATE', message);
@@ -64,14 +65,48 @@ async function start(settings = SETTINGS, replies = []) {
 test('answers a roll through the webhook, with the name of the bot', async () => {
   const { posts, states, say } = await start();
   const [answer] = await say('2d6 + 3');
-  const [quote, result] = answer.split('\n');
+  const [quote, , values, total] = answer.split('\n');
   assert.strictEqual(quote, '-# ↪ <@2>: [2d6 + 3](<https://discord.com/channels/7/10/55>)');
-  assert.match(result, /^`\d+` = \[\d\+\d\] \+ 3$/);
+  assert.match(values, /^\[.+\+.+\] \+ 3$/);
+  assert.match(total, /^```= \*\*\d+\*\*$/);
   assert.strictEqual(posts[0].url, 'https://discord.com/api/v10/webhooks/77/secret-link');
   assert.strictEqual(posts[0].username, 'Dados');
   assert.strictEqual(posts[0].allowed_mentions.parse.length, 0);
   assert.strictEqual(states.at(-1).status, 'online');
   assert.match(states.at(-1).invite, /client_id=9$/);
+});
+
+test('the options can change while the bot runs', async () => {
+  const { bot, say } = await start();
+  bot.options = { colors: false, rules: [] };
+  assert.match((await say('60d4'))[0], /\n```\n\[/);
+  bot.options = { colors: true, rules: [] };
+  assert.match((await say('60d4'))[0], /\n```ansi\n\[/);
+});
+
+test('a marked answer goes in an embed with that color', async () => {
+  const { bot, posts, say } = await start();
+  const always = { which: 'always' };
+  const commands = [{ type: 'mark', color: '#FFFF00' }];
+  bot.options = { colors: true, rules: [{ prefix: '', trigger: always, commands }] };
+  const [content] = await say('2d6');
+  assert.match(content, /^-# ↪ <@2>: \[2d6\]\(<.+>\)$/);
+  assert.strictEqual(posts[0].embeds[0].color, 0xFFFF00);
+  assert.match(posts[0].embeds[0].description, /^```[^]+```= \*\*\d+\*\*$/);
+});
+
+test('a rule with a user looks at who sent the message', async () => {
+  const { bot, posts, say } = await start();
+  const commands = [{ type: 'hide' }];
+  const rules = [{ prefix: '', user: '@Maga', trigger: { which: 'always' }, commands }];
+  bot.options = { colors: true, rules };
+  const hidden = /^-# ↪ <@2>: \|\|\[2d6\]\(<[^|]+>\)\|\|\n\|\|\[\d\+\d\] = \*\*\d+\*\*\|\|$/;
+  assert.match((await say('2d6', { member: { nick: 'Maga' } }))[0], hidden);
+  commands.push({ type: 'mark', color: '#FFFF00' });
+  assert.match((await say('2d6', { member: { nick: 'Maga' } }))[0], /: \|\|\[2d6\]\(<[^|]+>\)\|\|$/);
+  assert.match(posts.at(-1).embeds[0].description, /^\|\|[^|]+\|\|$/);
+  assert.doesNotMatch((await say('2d6', { member: { nick: null } }))[0], /\|\|/);
+  assert.doesNotMatch((await say('2d6'))[0], /\|\|/);
 });
 
 test('quotes the message in one line, with no formatting', async () => {
@@ -83,9 +118,9 @@ test('quotes the message in one line, with no formatting', async () => {
   };
   for(const [content, shown] of Object.entries(quoted)) {
     const [answer] = await say(content);
-    const lines = answer.split('\n');
-    assert.strictEqual(lines.length, 2, content);
-    assert.ok(lines[0].includes(`: [${shown}](<https:`), lines[0]);
+    const [quote, next] = answer.split('\n');
+    assert.ok(quote.includes(`: [${shown}](<https:`), quote);
+    assert.match(next, /^(```|Não deu para rolar)/);
   }
 });
 
@@ -110,8 +145,8 @@ test('stays quiet on its own messages and in other channels', async () => {
 
 test('a text command answers only the messages that start with it', async () => {
   const { say } = await start({ ...SETTINGS, command: '!r' });
-  assert.match((await say('!r 2d6'))[0], /\n`\d+` = /);
-  assert.match((await say('!R 2d6'))[0], /\n`\d+` = /);
+  assert.match((await say('!r 2d6'))[0], /\n```= \*\*\d+\*\*$/);
+  assert.match((await say('!R 2d6'))[0], /\n```= \*\*\d+\*\*$/);
   assert.match((await say('!r 2d7'))[0], /\nNão deu para rolar: /);
   assert.strictEqual((await say('2d6')).length, 0);
   assert.strictEqual((await say('!remind me')).length, 0);
@@ -130,7 +165,7 @@ test('shows on the page when it could not answer', async () => {
   const gone = new Response('{}', { status: 404 });
   const { states, say } = await start(SETTINGS, [gone]);
   await say('2d6');
-  assert.match(states.at(-1).message, /não consegui responder.*404/);
+  assert.match(String(states.at(-1).message), /não consegui responder.*404/);
 });
 
 test('wrong settings are refused with a reason', async () => {
@@ -143,7 +178,7 @@ test('wrong settings are refused with a reason', async () => {
   for(const [settings, reason] of reasons) {
     const { states, sockets } = await start(settings);
     assert.strictEqual(states.at(-1).status, 'error');
-    assert.match(states.at(-1).message, reason);
+    assert.match(String(states.at(-1).message), reason);
     assert.strictEqual(sockets.length, 0);
   }
 });

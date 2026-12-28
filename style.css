@@ -31,8 +31,9 @@ main {
 }
 
 h1 {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 26px;
+  line-height: 1.2;
 }
 
 h3 {
@@ -40,22 +41,345 @@ h3 {
   font-size: 16px;
 }
 
-.section {
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  box-shadow: inset 0 -1px var(--line);
+}
+
+.tabs button {
+  background: none;
+  border-radius: 6px 6px 0 0;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+
+.tabs button:hover {
+  background: none;
+  color: var(--text);
+}
+
+.tabs button[aria-current='true'] {
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--text);
+}
+
+.guide {
+  margin-top: 24px;
+}
+
+.guide summary {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 40px 0 16px;
+  padding: 8px 0;
+  border-radius: 6px;
   color: var(--text-soft);
+  list-style: none;
+  cursor: pointer;
+}
+
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide summary:hover {
+  color: var(--text);
+}
+
+.guide summary::before {
+  content: '';
+  flex: 1;
+  order: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.guide summary svg {
+  order: 2;
+  width: 14px;
+  height: 14px;
+}
+
+.guide[open] summary {
+  margin-bottom: 8px;
+}
+
+.guide[open] summary svg {
+  transform: rotate(180deg);
+}
+
+#advanced h2 {
+  margin: 32px 0 8px;
+  color: var(--text-soft);
+}
+
+.about {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.rule {
+  margin-bottom: 12px;
+}
+
+.sentence {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.fields {
+  flex: 1;
+  min-height: 28px;
+}
+
+.fields,
+.words,
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.checks {
+  display: grid;
+  gap: 4px;
+}
+
+.checks .sentence + .sentence {
+  padding-left: 16px;
+}
+
+.join {
+  padding: 2px 4px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.join:hover {
+  background: none;
+  color: var(--accent);
+}
+
+.verb {
+  font-weight: 600;
+}
+
+.commands {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 16px;
+  padding-left: 16px;
+  box-shadow: inset 2px 0 var(--line);
+}
+
+.add {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.add button {
+  padding: 4px 8px;
+  background: var(--input);
+}
+
+.add button:hover {
+  background: var(--line);
+}
+
+.words label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+/* The fields read as words of the sentence: no box, only a line below. */
+:is(.rule, .choice) select,
+.rule input {
+  width: auto;
+  height: 28px;
+  padding: 0 2px;
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 -1px var(--hover);
+  color: var(--text);
+  color-scheme: dark;
+  field-sizing: content;
+  font: inherit;
+  text-align: left;
+}
+
+:is(.rule, .choice) select {
+  cursor: pointer;
+}
+
+:is(.rule, .choice) select:hover,
+.rule input:hover {
+  box-shadow: inset 0 -1px var(--accent);
+}
+
+:is(.rule, .choice) select:focus-visible,
+.rule input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.rule input.wrong {
+  box-shadow: inset 0 -2px var(--bad);
+}
+
+:is(.rule, .choice) option {
+  background: var(--input);
+}
+
+.choice select:disabled {
+  box-shadow: none;
+  color: var(--text-soft);
+  cursor: default;
+  opacity: 1;
+}
+
+.rule input[type='number'] {
+  min-width: 24px;
+  appearance: textfield;
+}
+
+.rule input[type='number']::-webkit-inner-spin-button {
+  display: none;
+}
+
+.rule input[type='color'] {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.rule input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.rule input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+
+.rule input.formula,
+.rule input.say,
+.words input {
+  min-width: 60px;
+  max-width: 100%;
+}
+
+.words input {
+  font-weight: 400;
+}
+
+/* Browsers that can't fit a field to its text get fixed widths. */
+@supports not (field-sizing: content) {
+  .rule input[type='number'] {
+    width: 40px;
+  }
+
+  .rule input.code,
+  .words input {
+    width: 80px;
+  }
+
+  .rule input.formula,
+  .rule input.say {
+    width: 180px;
+  }
+}
+
+.remove {
+  padding: 7px;
+  background: none;
+  color: var(--text-soft);
+}
+
+.remove svg,
+#add-rule svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+#add-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+h2 {
+  margin: 0;
   font-size: 13px;
   letter-spacing: .06em;
   text-transform: uppercase;
 }
 
-.section::after {
-  content: '';
-  flex: 1;
-  height: 1px;
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.option + .option {
+  margin-top: 12px;
+}
+
+/* The name of an option with a select next to it. */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+.choice label {
+  margin: 0;
+}
+
+input[role='switch'] {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  appearance: none;
   background: var(--line);
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+input[role='switch']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  background: var(--text);
+  border-radius: 50%;
+}
+
+input[role='switch']:checked {
+  background: var(--accent);
+}
+
+input[role='switch']:checked::before {
+  left: 21px;
+  background: var(--base);
 }
 
 .card {
@@ -155,7 +479,8 @@ input {
 }
 
 input:focus-visible,
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--accent);
 }
 
@@ -195,22 +520,45 @@ img {
 }
 
 header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 4px 16px;
+  margin-bottom: 20px;
 }
 
-header p {
-  margin: 0;
-}
-
-header img {
-  flex: none;
+header > img {
+  grid-row: span 2;
   width: 64px;
   margin: 0;
   border-radius: 0;
   image-rendering: pixelated;
+}
+
+header p {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
+#language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--raised);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#language:hover {
+  background: var(--line);
+}
+
+#language img {
+  width: 20px;
+  height: 14px;
+  margin: 0;
+  border-radius: 2px;
 }
 
 .pair {
@@ -262,8 +610,55 @@ button.primary:hover {
   background: #B5F1FE;
 }
 
+button.danger {
+  background: var(--bad);
+  color: var(--base);
+  font-weight: 600;
+}
+
+button.danger:hover {
+  background: #FF7777;
+}
+
+dialog {
+  width: min(320px, calc(100% - 40px));
+  border: 0;
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+dialog p {
+  margin: 0 0 20px;
+  font-weight: 600;
+}
+
+dialog .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 
 @media (max-width: 480px) {
+  h1 {
+    font-size: 20px;
+  }
+
+  header {
+    column-gap: 12px;
+  }
+
+  header > img {
+    grid-row: auto;
+    width: 40px;
+  }
+
+  header p {
+    grid-column: 1 / -1;
+  }
+
   .steps > li {
     padding: 60px 16px 8px;
   }
