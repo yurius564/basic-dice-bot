@@ -33,6 +33,8 @@ Quando algum D20 rolar == 20
 
 A regra pode ter até três condições, e o Colorir até duas, ligadas por `e` ou `ou`. O `e` vem primeiro: `A ou B e C` é o mesmo que `A ou (B e C)`.
 
+Além de sinais como `==` e `>=`, a condição pode ser `perto de`, com a maior diferença: `Quando o primeiro D* rolar perto de valor do último dado com diferença de até 2`. O mesmo valor também é perto. `longe de` é o contrário: `longe de valor do último dado com diferença de mais de 2`.
+
 A regra também pode começar com:
 - `Quando todos os D* tiverem o mesmo valor`, que precisa de dois dados ou mais.
 - `Quando digitar exatamente bola de fogo`, a mensagem depois do comando e do prefixo da regra. Maiúsculas e espaços a mais não fazem diferença. Quando o texto não é uma rolagem, a resposta é só o que a regra acrescenta, como Rolar e Dizer.
@@ -42,10 +44,12 @@ A regra também pode começar com:
 | Colorir | pinta os dados que passam no teste dele, ou `tudo` dentro dos `[]`. Só no computador |
 | Marcar | pinta a lateral da rolagem |
 | Esconder | cobre os dados, o resultado e os textos com um spoiler, mas não a mensagem citada. Os dados ficam sem cores |
-| Rolar | mais uma rolagem na mesma mensagem. Ela não ativa nenhuma regra |
+| Rolar | mais uma rolagem na mesma mensagem, escrita como uma mensagem: `atk 3d6 + 8 de fogo`. O texto depois da fórmula aparece ao lado do resultado dela. Com o prefixo de uma regra, ela roda as mesmas regras de uma mensagem com esse prefixo, mas nunca de novo a regra que a começou. Sem prefixo, não ativa nenhuma regra |
 | Dizer | um texto abaixo do resultado |
 
 Uma regra com prefixo só roda nas mensagens que têm o prefixo: com `atk`, `!r atk 3d6`. Uma com usuário, como `@Usuário`, só roda quando essa pessoa rola. O usuário pode ser o nome de usuário, o nome exibido, o apelido no servidor ou o ID. O botão de cada regra desliga a regra sem remover.
+
+**Novo grupo** cria um grupo com título, para juntar regras. A seta minimiza o grupo, e o campo **Grupo** de uma regra leva ela para outro. As regras rodam na ordem em que aparecem, e remover um grupo não remove as regras dele.
 
 ## Testar
 A aba **Testar** rola uma mensagem e mostra a resposta como o Discord mostra no computador, com as opções e as regras das configurações avançadas. Nada é enviado, e o bot pode estar desligado. Dá para mudar o valor de cada dado, para ver o que as regras fazem com ele.

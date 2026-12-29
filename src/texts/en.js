@@ -32,12 +32,20 @@ Language.TEXTS.en = {
     + ' on phones too. <b>Hide</b> covers the answer with a spoiler, without the colors of the dice.',
   'rules.add'  : 'New rule',
 
+  'group.add'    : 'New group',
+  'group.title'  : 'Group title',
+  'group.unnamed': 'Untitled',
+  'group.none'   : 'none',
+  'group.close'  : 'Minimize the group',
+  'group.remove' : 'Remove the group',
+
   'rule.when'    : 'When',
   'rule.rolls'   : 'rolls',
   'rule.have'    : 'have',
   'rule.is'      : 'is',
   'rule.result'  : 'the result',
-  'removal.question': 'Remove this rule?',
+  'removal.rule'    : 'Remove this rule?',
+  'removal.group'   : 'Remove this group? Its rules stay, without a group.',
   'removal.cancel'  : 'Cancel',
   'removal.confirm' : 'Remove',
   'rule.remove'  : 'Remove the rule',
@@ -51,6 +59,7 @@ Language.TEXTS.en = {
   'rule.hide'    : 'Hide',
   'rule.hide.what': 'the dice, the result and the texts',
   'rule.roll'    : 'Roll',
+  'rule.roll.example': '1d6 of fire',
   'rule.say'     : 'Say',
   'rule.say.example': 'CRITICAL',
 
@@ -64,6 +73,10 @@ Language.TEXTS.en = {
   'rule.trigger.always': 'anything is rolled',
   'rule.color.everything': 'everything',
 
+  'rule.op.close'     : 'close to',
+  'rule.by.close'     : 'by up to',
+  'rule.op.far'       : 'far from',
+  'rule.by.far'       : 'by more than',
   'rule.op.any'       : 'any value',
   'rule.op.same'      : 'the same value',
   'rule.value.number' : 'number',
@@ -82,6 +95,7 @@ Language.TEXTS.en = {
 
   'rule.prefix'     : 'Prefix',
   'rule.user'       : 'User',
+  'rule.group'      : 'Group',
 
   'rule.enabled'    : 'Rule enabled',
   'rule.where.off'  : 'Disabled: it runs for no roll.',

@@ -57,6 +57,50 @@ test('tests look at the chosen dice', () => {
   assert.strictEqual(check('always', 8, '==', 1), true);
 });
 
+test('a value can be close to another one, by up to a difference', () => {
+  const near = (which, by, more) => {
+    return { which, die: '*', op: 'close', value: 'value', of: 'last', by, ...more };
+  };
+  assert.strictEqual(passes(dice(20, 10, 12), near('first', 2)), true);
+  assert.strictEqual(passes(dice(20, 12, 10), near('first', 2)), true);
+  assert.strictEqual(passes(dice(20, 10, 13), near('first', 2)), false);
+  assert.strictEqual(passes(dice(20, 7, 7), near('first', 0)), true);
+  assert.strictEqual(passes(dice(20, 7, 8), near('first', 0)), false);
+  assert.strictEqual(passes(dice(6, 2, 4, 3), near('all', 2, { of: 'lowest' })), true);
+  assert.strictEqual(passes(dice(6, 2, 5, 3), near('all', 2, { of: 'lowest' })), false);
+  assert.strictEqual(passes(dice(20, 5, 19), near('any', 1, { value: 'max', of: 'own' })), true);
+  assert.strictEqual(passes(dice(20, 5, 18), near('any', 1, { value: 'max', of: 'own' })), false);
+  assert.strictEqual(passes([], near('any', 5)), false);
+  const byNumber = { value: 20, of: undefined };
+  assert.strictEqual(passes(dice(20, 3), near('result', 2, byNumber), 18), true);
+  assert.strictEqual(passes(dice(20, 3), near('result', 2, byNumber), 23), false);
+  assert.strictEqual(passes(dice(20, 3, 4), near('count', 1, { ...byNumber, value: 3 })), true);
+});
+
+test('far is the opposite of close, with the same difference', () => {
+  const check = (op, by) => ({ which: 'first', die: '*', op, value: 'value', of: 'last', by });
+  assert.strictEqual(passes(dice(20, 10, 13), check('far', 2)), true);
+  assert.strictEqual(passes(dice(20, 13, 10), check('far', 2)), true);
+  assert.strictEqual(passes(dice(20, 10, 12), check('far', 2)), false);
+  assert.strictEqual(passes(dice(20, 7), check('far', 0)), false);
+  for(let value = 1; value <= 20; value += 1) {
+    for(const by of [0, 1, 5]) {
+      const rolled = dice(20, value, 10);
+      const isClose = passes(rolled, check('close', by));
+      assert.strictEqual(passes(rolled, check('far', by)), !isClose, `${value} by ${by}`);
+    }
+  }
+});
+
+test('color takes the dice that are close', () => {
+  const test = { which: 'all', die: '*', op: 'close', value: 5, by: 1 };
+  const rules = [rule([{ type: 'color', color: '#0000FF', test }])];
+  const rnd = faces([3, 8], [4, 8], [6, 8], [7, 8]);
+  const { text } = rollFormula('4d8', { colors: false, rules, rnd });
+  const blue = value => `\u001b[1;38;2;0;0;255m${value}\u001b[0m`;
+  assert.strictEqual(text, `\`\`\`ansi\n[3+${blue(4)}+${blue(6)}+7]\n\`\`\`= **20**`);
+});
+
 test('all the dice can have the same value', () => {
   const same = (rolled, die = '*') => passes(rolled, { which: 'all', die, op: 'same', value: 1 });
   assert.strictEqual(same(dice(6, 4, 4, 4)), true);
@@ -530,6 +574,111 @@ test('an extra roll starts no rule, and an empty or wrong command is left out', 
   ])];
   const { text } = rollFormula('d6', { rules, rnd: faces([3, 6], [2, 4]) });
   assert.strictEqual(text, '```\n3\n```= **3**\n```\n2\n```= **2**');
+});
+
+test('a roll command has its own note, whatever the option for the messages', () => {
+  const rules = [rule([{ type: 'roll', formula: '2#d4 + 1 of fire' }])];
+  const rnd = () => faces([3, 6], [2, 4], [1, 4]);
+  const { text } = rollFormula('d6', { colors: false, note: 'of ice', rules, rnd: rnd() });
+  assert.strictEqual(text, [
+    '```\n3\n```= **3** of ice',
+    '```\n2 + 1\n```= **3** of fire',
+    '```\n1 + 1\n```= **2** of fire',
+  ].join('\n'));
+  const hide = rule([{ type: 'hide' }]);
+  const hidden = rollFormula('d6', { rules: [...rules, hide], rnd: rnd() });
+  assert.strictEqual(hidden.text, '||3 = **3**\n2 + 1 = **3** of fire\n1 + 1 = **2** of fire||');
+});
+
+test('a prefix in a roll command runs the same rules as in a message', () => {
+  const start = formula => rule([{ type: 'roll', formula }], { prefix: 'go' });
+  const say = (text, more) => ({ ...rule([{ type: 'say', text }], more) });
+  const others = [
+    say('every'),
+    say('attack', { prefix: 'atk' }),
+    say('two', { prefix: 'atk', trigger: { which: 'count', die: '*', op: '==', value: 2 } }),
+    say('defense', { prefix: 'def' }),
+    { ...say('off', { prefix: 'atk' }), enabled: false },
+    { ...say('Bia', { prefix: 'atk' }), user: 'Bia' },
+  ];
+  const command = new Command('!r');
+  const answer = (formula, name = 'ana') => {
+    const options = { colors: false, rules: [start(formula), ...others] };
+    const { text } = command.answer('!r go d6', options, [name]);
+    return text.replace(/```[^`]+```/g, '').replace(/\d+/g, 'n');
+  };
+  const roll = '= **n**';
+  assert.strictEqual(answer('d6'), [roll, roll, 'every'].join('\n'));
+  assert.strictEqual(answer('atk d6'), [roll, roll, 'every', 'attack', 'every'].join('\n'));
+  assert.strictEqual(
+    answer('ATK 2d6 of fire', 'bia'),
+    [roll, `${roll} of fire`, 'every', 'attack', 'two', 'Bia', 'every'].join('\n'),
+  );
+  assert.strictEqual(answer('atk 2+2'), [roll, roll, 'every'].join('\n'));
+  assert.strictEqual(answer('other d6'), [roll, 'every'].join('\n'));
+});
+
+test('the rules of a roll command color, mark and hide', () => {
+  const start = rule([{ type: 'roll', formula: 'atk d6' }, { type: 'say', text: 'end' }]);
+  const color = { type: 'color', color: '#0000FF', test: { ...ALWAYS, which: 'everything' } };
+  const rnd = () => faces([3, 6], [4, 6]);
+  const answer = (commands, more = []) => {
+    const rules = [start, rule(commands, { prefix: 'atk' }), ...more];
+    const options = { rules, rnd: rnd() };
+    return new PageCommand('!r').answer('!r d6', options).blocks;
+  };
+  const texts = blocks => blocks.map(({ text, mark }) => `${mark}: ${text.replaceAll('\n', ' ')}`);
+  const blue = '\u001b[1;38;2;0;0;255m4\u001b[0m';
+  assert.deepStrictEqual([...texts(answer([color]))], [
+    `null: \`\`\` 3 \`\`\`= **3** \`\`\`ansi ${blue} \`\`\`= **4** end`,
+  ]);
+  const mark = hex => ({ type: 'mark', color: hex });
+  assert.deepStrictEqual([...texts(answer([mark('#FF0000')]))], [
+    'null: ``` 3 ```= **3**',
+    '#FF0000: ``` 4 ```= **4**',
+    'null: end',
+  ]);
+  assert.deepStrictEqual([...texts(answer([], [rule([mark('#00FF00')])]))], [
+    '#00FF00: ``` 3 ```= **3** ``` 4 ```= **4** end',
+  ]);
+  assert.deepStrictEqual([...texts(answer([{ type: 'hide' }]))], [
+    'null: ||3 = **3** 4 = **4** end||',
+  ]);
+});
+
+test('rules that start each other come to an end, however many', () => {
+  const again = rule([{ type: 'roll', formula: 'atk d6' }], { prefix: 'atk' });
+  const command = new Command('!r');
+  const rollsOf = rules => command.answer('!r atk d6', { rules }).text.match(/= \*\*/g).length;
+  assert.strictEqual(rollsOf([again]), 2);
+  assert.strictEqual(rollsOf([again, { ...again }]), 5);
+  const start = performance.now();
+  const many = Array.from({ length: 30 }, () => ({ ...again }));
+  assert.ok(command.answer('!r atk 50#d6', { rules: many }).text.length <= 1400);
+  assert.ok(performance.now() - start < 1000);
+});
+
+test('no block is empty when the marks of the rules are more than a message holds', () => {
+  const long = { type: 'say', text: 'x'.repeat(200) };
+  const mark = rule([{ type: 'mark', color: '#FF0000' }, long], { prefix: 'atk' });
+  const commands = Array(12).fill([{ type: 'roll', formula: 'atk 99d100' }, long]).flat();
+  for(const hide of [[], [{ type: 'hide' }]]) {
+    const rules = [rule([...hide, ...commands]), mark];
+    const { blocks } = new PageCommand('!r').answer('!r 99d100', { rules });
+    assert.ok(blocks.every(({ text }) => text.replaceAll('|', '') !== ''));
+    assert.ok(blocks.map(({ text }) => text).join('\n').length <= 1400 + 4 * blocks.length);
+  }
+});
+
+test('the text of a roll command is right with a formula, the prefix of a rule and a note', () => {
+  const isRollText = run('isRollText');
+  const rules = [rule([], { prefix: 'atk' })];
+  for(const text of ['3d6', 'atk 3d6', 'ATK 2#3d6 + 1 of fire', '3d6 of fire']) {
+    assert.ok(isRollText(text, rules), text);
+  }
+  for(const text of ['', 'atk', 'of fire', 'def 3d6', '3d6 +', '3d7']) {
+    assert.ok(!isRollText(text, rules), text);
+  }
 });
 
 test('the prefix chooses the rules of a message', () => {

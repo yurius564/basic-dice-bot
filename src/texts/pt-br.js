@@ -32,12 +32,20 @@ Language.TEXTS['pt-BR'] = {
     + ' também no celular. <b>Esconder</b> cobre a resposta com um spoiler, sem as cores dos dados.',
   'rules.add'  : 'Nova regra',
 
+  'group.add'    : 'Novo grupo',
+  'group.title'  : 'Título do grupo',
+  'group.unnamed': 'Sem título',
+  'group.none'   : 'nenhum',
+  'group.close'  : 'Minimizar o grupo',
+  'group.remove' : 'Remover o grupo',
+
   'rule.when'    : 'Quando',
   'rule.rolls'   : 'rolar',
   'rule.have'    : 'tiverem',
   'rule.is'      : 'for',
   'rule.result'  : 'o resultado',
-  'removal.question': 'Remover esta regra?',
+  'removal.rule'    : 'Remover esta regra?',
+  'removal.group'   : 'Remover este grupo? As regras dele continuam, sem grupo.',
   'removal.cancel'  : 'Cancelar',
   'removal.confirm' : 'Remover',
   'rule.remove'  : 'Remover a regra',
@@ -51,6 +59,7 @@ Language.TEXTS['pt-BR'] = {
   'rule.hide'    : 'Esconder',
   'rule.hide.what': 'os dados, o resultado e os textos',
   'rule.roll'    : 'Rolar',
+  'rule.roll.example': '1d6 de fogo',
   'rule.say'     : 'Dizer',
   'rule.say.example': 'CRÍTICO',
 
@@ -64,6 +73,10 @@ Language.TEXTS['pt-BR'] = {
   'rule.trigger.always': 'houver qualquer rolagem',
   'rule.color.everything': 'tudo',
 
+  'rule.op.close'     : 'perto de',
+  'rule.by.close'     : 'com diferença de até',
+  'rule.op.far'       : 'longe de',
+  'rule.by.far'       : 'com diferença de mais de',
   'rule.op.any'       : 'qualquer valor',
   'rule.op.same'      : 'o mesmo valor',
   'rule.value.number' : 'número',
@@ -82,6 +95,7 @@ Language.TEXTS['pt-BR'] = {
 
   'rule.prefix'     : 'Prefixo',
   'rule.user'       : 'Usuário',
+  'rule.group'      : 'Grupo',
 
   'rule.enabled'    : 'Regra ativada',
   'rule.where.off'  : 'Desativada: não roda em nenhuma rolagem.',

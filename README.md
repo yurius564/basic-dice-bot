@@ -33,6 +33,8 @@ When any D20 rolls == 20
 
 The trigger can have up to three checks and Color up to two, joined by `and` or `or`. The `and` comes first: `A or B and C` means `A or (B and C)`.
 
+Besides signs like `==` and `>=`, a check can be `close to`, with the largest difference: `When the first D* rolls close to value of the last die by up to 2`. The same value is close too. `far from` is the opposite: `far from value of the last die by more than 2`.
+
 The trigger can also be:
 - `When all D* have the same value`, which needs two dice or more.
 - `When types exactly fireball`, the message after the command and the prefix of the rule. Capital letters and extra spaces make no difference. When the text is not a roll, the answer is only what the rule adds, like Roll and Say.
@@ -42,10 +44,12 @@ The trigger can also be:
 | Color | paints the dice that pass its own test, or `everything` inside the `[]`. Only on computers |
 | Mark | paints the side of the roll |
 | Hide | covers the dice, the result and the texts with a spoiler, but not the quoted message. The dice have no colors in it |
-| Roll | one more roll in the same message. It starts no rule |
+| Roll | one more roll in the same message, written like a message: `atk 3d6 + 8 of fire`. The text after the formula goes next to its result. With the prefix of a rule, it runs the same rules as a message with that prefix, but never again the rule that started it. Without a prefix it starts no rule |
 | Say | a text below the result |
 
 A rule with a prefix runs only for the messages that have it: with the prefix `atk`, `!r atk 3d6`. One with a user, like `@User`, runs only when that person rolls. The user can be the username, the shown name, the name in the server or the ID. The switch of a rule turns it off without removing it.
+
+**New group** makes a group with a title, to keep rules together. The arrow minimizes it, and the **Group** field of a rule moves it to another one. The rules run in the order they are shown, and removing a group keeps its rules.
 
 ## Test
 The **Test** tab rolls a message and shows the answer as Discord does on a computer, with the options and the rules of the advanced config. Nothing is sent, and the bot can be off. The value of each die can be changed there, to see what the rules do with it.

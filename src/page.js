@@ -9,6 +9,7 @@ const DEFAULT_OPTIONS = {
   sorted: false,
   order: 'ascending',
   rules: [],
+  groups: [],
 };
 const FORMULA = '2d6+3';
 
@@ -35,6 +36,7 @@ const $sorted = document.getElementById('sorted');
 const $order = document.getElementById('order');
 const $rules = document.getElementById('rules');
 const $addRule = document.getElementById('add-rule');
+const $addGroup = document.getElementById('add-group');
 const $testForm = document.getElementById('test-form');
 const $testCommand = document.getElementById('test-command');
 const $testMessage = document.getElementById('test-message');
@@ -44,6 +46,7 @@ const $testDice = document.getElementById('test-dice');
 const $testTray = document.getElementById('test-tray');
 const $testAnswer = document.getElementById('test-answer');
 const $removal = document.getElementById('removal');
+const $removalQuestion = document.getElementById('removal-question');
 const $removalCancel = document.getElementById('removal-cancel');
 const $removalConfirm = document.getElementById('removal-confirm');
 
@@ -55,7 +58,7 @@ const rulesEditor = new RulesEditor($rules, {
 });
 const preview = new Preview($testAnswer);
 const diceTray = new DiceTray($testTray, answerTest);
-let removeRule = null;   // what the dialog does when confirmed
+let remove = null;   // what the dialog does when confirmed
 let state = { status: 'off', message: new Phrase('status.off') };
 
 //#region [ Language ]
@@ -128,6 +131,7 @@ function loadOptions() {
   $order.value = options.order;
   $order.disabled = !options.sorted;
   rulesEditor.rules = [...options.rules];
+  rulesEditor.groups = [...options.groups];
   bot.options = readOptions();
 }
 
@@ -138,6 +142,7 @@ function readOptions() {
     sorted: $sorted.checked,
     order: $order.value,
     rules: rulesEditor.rules,
+    groups: rulesEditor.groups,
   };
 }
 
@@ -148,14 +153,16 @@ function changeOptions() {
   localStorage.setItem(OPTIONS_KEY, JSON.stringify(bot.options));
 }
 
-function askRemoval(onConfirm) {
-  removeRule = onConfirm;
+/** @param {string} question - the key of its text */
+function askRemoval(question, onConfirm) {
+  remove = onConfirm;
+  $removalQuestion.textContent = Language.text(question);
   $removal.showModal();
 }
 
 function confirmRemoval() {
   $removal.close();
-  removeRule();
+  remove();
 }
 //#endregion
 
@@ -298,6 +305,7 @@ $notes.addEventListener('change', changeOptions);
 $sorted.addEventListener('change', changeOptions);
 $order.addEventListener('change', changeOptions);
 $addRule.addEventListener('click', () => rulesEditor.add());
+$addGroup.addEventListener('click', () => rulesEditor.addGroup());
 $testForm.addEventListener('submit', event => {
   event.preventDefault();
   rollTest();

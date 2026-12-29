@@ -154,13 +154,22 @@
       <h2 data-text="rules.title"></h2>
       <p class="about" data-text="rules.about"></p>
       <div id="rules"></div>
-      <button id="add-rule" type="button">
-        <svg viewBox="0 0 448 512" aria-hidden="true">
-          <!-- Font Awesome Free 7.3.1, https://fontawesome.com/license/free (CC BY 4.0) -->
-          <path fill="currentColor" d="M256 64c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 160-160 0c-17.7 0-32 14.3-32 32s14.3 32 32 32l160 0 0 160c0 17.7 14.3 32 32 32s32-14.3 32-32l0-160 160 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-160 0 0-160z"/>
-        </svg>
-        <span data-text="rules.add"></span>
-      </button>
+      <div class="new">
+        <button id="add-rule" type="button">
+          <svg viewBox="0 0 448 512" aria-hidden="true">
+            <!-- Font Awesome Free 7.3.1, https://fontawesome.com/license/free (CC BY 4.0) -->
+            <path fill="currentColor" d="M256 64c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 160-160 0c-17.7 0-32 14.3-32 32s14.3 32 32 32l160 0 0 160c0 17.7 14.3 32 32 32s32-14.3 32-32l0-160 160 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-160 0 0-160z"/>
+          </svg>
+          <span data-text="rules.add"></span>
+        </button>
+        <button id="add-group" type="button">
+          <svg viewBox="0 0 512 512" aria-hidden="true">
+            <!-- Font Awesome Free 7.3.1, https://fontawesome.com/license/free (CC BY 4.0) -->
+            <path fill="currentColor" d="M512 384c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 96C0 60.7 28.7 32 64 32l138.7 0c13.8 0 27.3 4.5 38.4 12.8l38.4 28.8c5.5 4.2 12.3 6.4 19.2 6.4L448 80c35.3 0 64 28.7 64 64l0 240zM256 160c-13.3 0-24 10.7-24 24l0 48-48 0c-13.3 0-24 10.7-24 24s10.7 24 24 24l48 0 0 48c0 13.3 10.7 24 24 24s24-10.7 24-24l0-48 48 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-48 0 0-48c0-13.3-10.7-24-24-24z"/>
+          </svg>
+          <span data-text="group.add"></span>
+        </button>
+      </div>
     </section>
 
     <section id="test" hidden>
@@ -193,7 +202,7 @@
   </main>
 
   <dialog id="removal" class="card" closedby="any" aria-labelledby="removal-question">
-    <p id="removal-question" data-text="removal.question"></p>
+    <p id="removal-question"></p>
     <div class="buttons">
       <button id="removal-cancel" type="button" data-text="removal.cancel" autofocus></button>
       <button id="removal-confirm" class="danger" type="button" data-text="removal.confirm"></button>

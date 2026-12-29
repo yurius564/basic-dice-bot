@@ -3,6 +3,7 @@ const MAX_VALUES = 300;    // characters: a longer calculation shows only the to
 const MAX_ANSWER = 1400;   // characters: color codes count too, and a message holds 2000
 const MAX_ROLLS = 50;      // of one formula, like "50#3d6"
 const MAX_DICE = 5000;     // of all of these rolls together: more would stop the page for a moment
+const MAX_EXTRAS = 200;    // rolls that the rules add to an answer: more would not fit in it
 
 /** Color codes of the "ansi" code blocks. Phones show the block without colors. */
 const COLOR = {
@@ -180,24 +181,30 @@ function hiddenText(text) {
   return `||${safe}||`;
 }
 
-/** What the rules add below a roll. The colors of the rules are not for these rolls. */
-function extraLines(part, write, limits) {
-  const look = { limits, ruleColors: new Map(), signColor: null };
-  return part.extras.map(extra => extra.say ?? write(extra.rolled, look));
+function withNote(text, note) {
+  return note === '' ? text : `${text} ${note}`;
+}
+
+/** A roll with its note, or what a rule says. */
+function entryText({ say, rolled, note, colors, signs }, write, limits) {
+  if(say !== undefined) return say;
+  const look = { limits, ruleColors: colors, signColor: signs };
+  return withNote(write(rolled, look), note);
 }
 
 /** The results of each group in one line, and what the rules add below it while there is room. */
-function totalsTexts(groups, after) {
-  const results = groups.map(parts => {
-    const rolls = parts.filter(({ rolled }) => rolled !== null);
+function totalsTexts(groups) {
+  const results = groups.map(entries => {
+    const rolls = entries.filter(({ isExtra }) => !isExtra);
     if(rolls.length === 0) return '';
     const totals = rolls.map(({ rolled }) => `**${rolled.total}**`);
-    return `= ${totals.join(', ')}${after}`.slice(0, MAX_ANSWER);
+    return withNote(`= ${totals.join(', ')}`, rolls[0].note).slice(0, MAX_ANSWER);
   });
   let room = MAX_ANSWER - results.join('\n').length;
-  return groups.map((parts, index) => {
+  return groups.map((entries, index) => {
     const lines = results[index] === '' ? [] : [results[index]];
-    for(const line of parts.flatMap(part => extraLines(part, shortText))) {
+    for(const entry of entries.filter(({ isExtra }) => isExtra)) {
+      const line = entryText(entry, shortText);
       room -= line.length + 1;
       if(room < 0) break;
       lines.push(line);
@@ -207,54 +214,98 @@ function totalsTexts(groups, after) {
 }
 
 /**
- * The text of each group: every roll with the note, and what the rules add below it, in the
- * richest way that fits in a message. A hidden one has no code blocks: Discord doesn't always
- * cover them, and would show the roll.
- * @param {{rolled: object|null, colors: Map<object, string>, signs: string|null,
- *   extras: object[]}[][]} groups - rolled: null when there are only the extras
+ * The text of each group: every entry in the richest way that fits in a message. A hidden one
+ * has no code blocks: Discord doesn't always cover them, and would show the roll.
+ * @param {object[][]} groups - the entries of an Answer
  */
-function answerTexts(groups, { note, limits, hidden }) {
-  const after = note === '' ? '' : ` ${note}`;
+function answerTexts(groups, { limits, hidden }) {
   const writers = hidden ? [lineText, shortText] : [coloredText, plainText, shortText];
   for(const write of writers) {
-    const texts = groups.map(parts => {
-      const lines = parts.flatMap(part => {
-        const extras = extraLines(part, write, limits);
-        if(part.rolled === null) return extras;
-        const look = { limits, ruleColors: part.colors, signColor: part.signs };
-        return [write(part.rolled, look) + after, ...extras];
-      });
-      return lines.join('\n');
+    const texts = groups.map(entries => {
+      return entries.map(entry => entryText(entry, write, limits)).join('\n');
     });
     if(texts.join('\n').length <= MAX_ANSWER) return texts;
   }
-  return totalsTexts(groups, after);
+  return totalsTexts(groups);
 }
 //#endregion
 
-/** The rolls in groups: the ones side by side with the same mark go together. */
-function groupByMark(parts) {
+/** The entries in groups: the ones side by side with the same mark go together. */
+function groupByMark(entries) {
   const groups = [];
-  for(const part of parts) {
+  for(const entry of entries) {
     const group = groups.at(-1);
-    const isSameMark = group !== undefined && group[0].mark === part.mark;
-    if(isSameMark) group.push(part);
-    else groups.push([part]);
+    const isSameMark = group !== undefined && group[0].mark === entry.mark;
+    if(isSameMark) group.push(entry);
+    else groups.push([entry]);
   }
   return groups;
 }
 
-/** The roll and say commands of the rules, done. One that is empty or wrong is left out. */
-function doExtras(commands, order, rnd) {
-  const extras = [];
-  for(const command of commands) {
-    if(command.type === 'say' && command.text.trim() !== '') extras.push({ say: command.text });
-    if(command.type === 'roll' && isFormula(command.formula)) {
-      const rolls = rollAll(command.formula, order, rnd);
-      extras.push(...rolls.map(rolled => ({ rolled })));
-    }
+/** The rolls of an answer, each one followed by what its rules add. */
+class Answer {
+  /**
+   * In the order of the answer: { rolled, note, colors, signs, mark, isExtra } for a roll and
+   * { say, mark, isExtra } for a text. isExtra: added by a rule.
+   */
+  entries = [];
+  hidden = false;
+
+  #readRoll;
+  #order;
+  #rnd;
+  #extrasLeft = MAX_EXTRAS;
+
+  /** The options of rollFormula with the same names. */
+  constructor({ readRoll, order, rnd }) {
+    this.#readRoll = readRoll;
+    this.#order = order;
+    this.#rnd = rnd;
   }
-  return extras;
+
+  /**
+   * Adds a roll and runs its rules.
+   * @param {object|null} rolled - null for a text that is not a roll: only its rules run
+   * @param {object} message
+   * @param {string} message.note
+   * @param {object[]} message.rules
+   * @param {string} [message.typed]
+   * @param {string|null} [message.mark] - the one it has when its rules give no other
+   * @param {object[]} [message.startedBy] - the rules that led to this roll, for an extra one
+   * @returns {boolean} if any rule ran
+   */
+  add(rolled, { note, rules, typed = '', mark = null, startedBy = [] }) {
+    const { total, groups } = rolled ?? { total: null, groups: [] };
+    const effects = runRules(rules, { dice: groups.flat(), total, typed });
+    const { colors, signs } = effects;
+    const ownMark = effects.mark ?? mark;
+    const isExtra = startedBy.length > 0;
+    if(rolled !== null) this.entries.push({ rolled, note, colors, signs, mark: ownMark, isExtra });
+    if(effects.hidden) this.hidden = true;
+    for(const { command, rule } of effects.extras) {
+      if(command.type === 'say') this.#say(command.text, ownMark);
+      else this.#rollExtra(command.formula, ownMark, [...startedBy, rule]);
+    }
+    return effects.hasRun;
+  }
+
+  #say(text, mark) {
+    if(text.trim() !== '') this.entries.push({ say: text, mark, isExtra: true });
+  }
+
+  /**
+   * The roll of a rule. One that is empty or wrong is left out. Only a prefix starts rules, and
+   * never one of `startedBy`, or it could go on forever.
+   */
+  #rollExtra(text, mark, startedBy) {
+    const { prefix, formula, note, rules } = this.#readRoll(text);
+    if(this.#extrasLeft <= 0 || !isFormula(formula)) return;
+    const rolls = rollAll(formula, this.#order, this.#rnd);
+    this.#extrasLeft -= rolls.length;
+    const hasRules = prefix !== '' && rolls[0].groups.length > 0;
+    const ownRules = hasRules ? rules.filter(rule => !startedBy.includes(rule)) : [];
+    for(const rolled of rolls) this.add(rolled, { note, rules: ownRules, mark, startedBy });
+  }
 }
 
 /**
@@ -267,6 +318,7 @@ function doExtras(commands, order, rnd) {
  * @param {string} [options.note] - a text to go after the result
  * @param {string|null} [options.order] - of the rolls of "5#3d6", see rollAll
  * @param {object[]} [options.rules] - the rules for this roll, see rules.js
+ * @param {(text: string) => object} [options.readRoll] - reads the roll of a rule, see readMessage
  * @param {string} [options.typed] - the whole message after the command, for the rules
  * @param {(sides: number, isFirst: boolean) => number} [options.rnd] - gives the number in [0, 1)
  *   for each die, to choose the values. isFirst: the first die of a part, like the 3d6 of "3d6+d4"
@@ -276,26 +328,23 @@ function doExtras(commands, order, rnd) {
  */
 function rollFormula(formula, options = {}) {
   const { colors = true, note = '', order = null, rules = [], typed = '', rnd } = options;
+  const { readRoll = text => readMessage(text, rules, true) } = options;
   const waiting = rules.filter(rule => isWaitingFor(rule, typed));
   try {
     const isOnlyText = waiting.length > 0 && !isFormula(formula);
     const rolls = isOnlyText ? [null] : rollAll(formula, order, rnd);
     const hasDice = !isOnlyText && rolls[0].groups.length > 0;
-    const parts = rolls.map(rolled => {
-      const { total, groups } = rolled ?? { total: null, groups: [] };
-      const effects = runRules(hasDice ? rules : waiting, { dice: groups.flat(), total, typed });
-      return { rolled, ...effects, extras: doExtras(effects.extras, order, rnd) };
-    });
-    const hasNothing = isOnlyText && parts[0].extras.length === 0;
-    if(hasNothing) readFormula(formula);   // throws its mistake
-    const isRoll = hasDice || parts[0].hasRun;
-    const groups = groupByMark(parts);
-    const hidden = parts.some(part => part.hidden);
-    const texts = answerTexts(groups, { note, limits: colors, hidden });
+    const answer = new Answer({ readRoll, order, rnd });
+    const message = { note, rules: hasDice ? rules : waiting, typed };
+    const [hasRun] = rolls.map(rolled => answer.add(rolled, message));
+    const { entries, hidden } = answer;
+    if(entries.length === 0) readFormula(formula);   // throws its mistake
+    const groups = groupByMark(entries);
+    const texts = answerTexts(groups, { limits: colors, hidden });
     const blocks = texts.map((text, index) => {
-      return { text: hidden ? hiddenText(text) : text, mark: groups[index][0].mark };
+      return { text: hidden && text !== '' ? hiddenText(text) : text, mark: groups[index][0].mark };
     });
-    return { blocks, isRoll };
+    return { blocks: blocks.filter(({ text }) => text !== ''), isRoll: hasDice || hasRun };
   }
   catch(error) {
     const reason = error.phrase ?? translateError(error.message);

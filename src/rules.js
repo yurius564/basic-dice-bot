@@ -1,12 +1,14 @@
 /**
  * Custom rules: when the dice pass the test of the trigger, the commands of the rule run.
  *
- * rule   : { enabled, prefix, user, trigger: test, commands }
+ * rule   : { enabled, prefix, user, group, trigger: test, commands }
  *   enabled: true when left out
  *   user : the only one the rule runs for, by any of the names of namesOf. Empty for everyone
+ *   group: the id of its group in the editor, which changes nothing in how the rule runs
  * command: { type: 'color', color, test }, { type: 'mark', color }, { type: 'hide' },
  *          { type: 'roll', formula } or { type: 'say', text }
- * test   : { which, die, op, value, of, text, more }
+ *   formula: written like a message, "atk 3d6 of fire". Its rules run only when it has a prefix
+ * test   : { which, die, op, value, of, by, text, more }
  *   which: any, all, first or last of the dice,
  *          count to compare how many dice there are, and not their values,
  *          result to compare the total of the roll,
@@ -20,6 +22,7 @@
  *          With 'type', the sides of the dice are compared, and not their values
  *   of   : the die that `value` comes from, a key of SOURCES. It can also be 'own' for 'max',
  *          the die under test, and a number of sides for 'type'
+ *   by   : the largest difference that is still 'close', and not yet 'far'
  *   more : other checks, made like a test and with a `join`: 'and' or 'or'
  *
  * rolled : { dice, total, typed }
@@ -28,13 +31,15 @@
  *   typed: the message, after the command
  */
 const COMPARE = {
-  '==': (value, target) => value === target,
-  '!=': (value, target) => value !== target,
-  '>=': (value, target) => value >= target,
-  '<=': (value, target) => value <= target,
-  '>' : (value, target) => value > target,
-  '<' : (value, target) => value < target,
-  any : () => true,
+  '==' : (value, target) => value === target,
+  '!=' : (value, target) => value !== target,
+  '>=' : (value, target) => value >= target,
+  '<=' : (value, target) => value <= target,
+  '>'  : (value, target) => value > target,
+  '<'  : (value, target) => value < target,
+  close: (value, target, by) => Math.abs(value - target) <= by,
+  far  : (value, target, by) => Math.abs(value - target) > by,
+  any  : () => true,
 };
 
 /** The dice of a roll that a value can come from. */
@@ -51,6 +56,11 @@ const SOURCES = {
 /** If a test has something to compare. */
 function hasCheck({ which }) {
   return which !== 'always' && which !== 'everything';
+}
+
+/** The comparison of a test, for a value and what it is compared with. */
+function comparisonOf({ op, by }) {
+  return (value, target) => COMPARE[op](value, target, by);
 }
 
 /** The dice a test looks at. */
@@ -74,7 +84,7 @@ function targetOf({ dice, total }, { value, of }) {
 function passingDice(rolled, test) {
   const chosen = chosenDice(rolled.dice, test);
   if(chosen.length === 0) return [];
-  const compare = COMPARE[test.op];
+  const compare = comparisonOf(test);
   if(test.of === 'own') return chosen.filter(die => compare(die.value, die.sides));
   const target = targetOf(rolled, test);
   const part = test.value === 'type' ? 'sides' : 'value';
@@ -94,7 +104,7 @@ function haveSameValue(dice) {
 function passesCheck(rolled, check) {
   const { dice, total, typed } = rolled;
   if(check.which === 'typed') return isTyped(typed, check);
-  const compare = COMPARE[check.op];
+  const compare = comparisonOf(check);
   if(check.which === 'result') {
     const hasTarget = check.of === undefined || dice.length > 0;
     return total !== null && hasTarget && compare(total, targetOf(rolled, check));
@@ -153,7 +163,7 @@ function isWaitingFor(rule, typed) {
  * @returns {{colors: Map<object, string>, signs: string|null, mark: string|null,
  *   hidden: boolean, extras: object[], hasRun: boolean}}
  *   colors: the color of each die; signs: the one of the "+" between the dice;
- *   extras: the roll and say commands, in order; hasRun: if any rule did
+ *   extras: the roll and say commands, in order: { command, rule }; hasRun: if any rule did
  */
 function runRules(rules, rolled) {
   const triggered = rules.filter(rule => {
@@ -168,12 +178,13 @@ function runRules(rules, rolled) {
     extras: [],
     hasRun,
   };
-  const commands = triggered.flatMap(rule => rule.commands);
-  for(const command of commands) runCommand(command, rolled, effects);
+  for(const rule of triggered) {
+    for(const command of rule.commands) runCommand(command, rule, rolled, effects);
+  }
   return effects;
 }
 
-function runCommand(command, rolled, effects) {
+function runCommand(command, rule, rolled, effects) {
   switch(command.type) {
     case 'color':
       for(const die of selectedDice(rolled, command.test)) effects.colors.set(die, command.color);
@@ -186,7 +197,7 @@ function runCommand(command, rolled, effects) {
       effects.hidden = true;
       break;
     default:
-      effects.extras.push(command);
+      effects.extras.push({ command, rule });
   }
 }
 //#endregion
@@ -221,6 +232,11 @@ function splitNote(text) {
   return whole;
 }
 
+/** If the text of a roll command can be rolled, with the prefixes of these rules. */
+function isRollText(text, rules) {
+  return isFormula(readMessage(text, rules, true).formula);
+}
+
 function isEnabled(rule) {
   return rule.enabled ?? true;
 }
@@ -233,7 +249,8 @@ function isForUser(rule, names) {
 /**
  * Reads a message like "atk 3d6 of fire", without the command.
  * @param {boolean} hasNotes - if a text can come after the formula
- * @returns {{formula: string, note: string, rules: object[]}} rules: the ones for this message
+ * @returns {{prefix: string, formula: string, note: string, rules: object[]}}
+ *   prefix: the one of a rule, or empty; rules: the ones for this message
  */
 function readMessage(text, rules, hasNotes) {
   const prefixOf = rule => rule.prefix.trim().toLowerCase();
@@ -248,6 +265,7 @@ function readMessage(text, rules, hasNotes) {
   readings.sort((a, b) => b.prefix.length - a.prefix.length);
   const reading = readings.find(({ formula }) => isFormula(formula)) ?? readings[0];
   return {
+    prefix: reading.prefix,
     formula: reading.formula,
     note: reading.note,
     rules: rules.filter(rule => ['', reading.prefix].includes(prefixOf(rule))),

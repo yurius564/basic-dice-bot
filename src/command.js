@@ -24,12 +24,18 @@ class Command {
   answer(content, options = {}, names = []) {
     const text = textAfter(content, this.#prefix);
     if(text === null || text.length > Command.MAX_FORMULA) return null;
-    const { formula, note, rules } = readMessage(text, options.rules ?? [], options.notes);
+    const canRun = rule => isEnabled(rule) && isForUser(rule, names);
+    const read = (message, hasNotes) => {
+      const reading = readMessage(message, options.rules ?? [], hasNotes);
+      return { ...reading, rules: reading.rules.filter(canRun) };
+    };
+    const { formula, note, rules } = read(text, options.notes);
     const answer = rollFormula(formula, {
       colors: options.colors,
       note,
       order: options.sorted ? options.order : null,
-      rules: rules.filter(rule => isEnabled(rule) && isForUser(rule, names)),
+      rules,
+      readRoll: message => read(message, true),
       typed: text,
       rnd: options.rnd,
     });
