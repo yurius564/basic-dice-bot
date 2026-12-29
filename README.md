@@ -1,8 +1,10 @@
 # Basic Dice Bot
-Discord bot that rolls dice formulas. It runs in a web page and works while the page is open. Nothing to install.
+[Português (Brasil)](README.pt-BR.md)
+
+Discord bot that rolls dice formulas. It runs in a web page and works while the page is open. Nothing to install. The page and the answers come in Portuguese and English.
 
 ## Setup
-Open `index.html` in the browser and follow the step by step on the page. The button at the top right switches between Portuguese and English, on the page and in the answers. The next time, it starts with the saved settings.
+Open `index.html` in the browser and follow the **Step by step** on the page. It starts in Portuguese, and the button at the top right switches to English, on the page and in the answers. The next time, it starts with the saved settings.
 
 The bot reads the channel with its token and answers through a webhook of the channel.
 
@@ -12,14 +14,14 @@ On the page, saved in the browser's localStorage.
 | Setting | Value | Meaning |
 |---|---|---|
 | Token | | the bot's password, from its [Bot page](https://discord.com/developers/applications/select/bot). Keep it private |
-| Link do webhook | | the webhook of the channel (Edit Channel > Integrations > Webhooks). Keep it private |
-| Comando | `!r` | messages that start with this text: `!r 2d6` |
+| Webhook link | | the webhook of the channel (Edit Channel > Integrations > Webhooks). Keep it private |
+| Command | `!r` | messages that start with this text: `!r 2d6` |
 | | empty | every message: `2d6`. Only formulas with dice get an answer |
 
 Turn on **Message Content Intent** on the Bot page, so the bot can read the messages.
 
 ## Rules
-In the **Configurações avançadas** tab. When the dice pass the test of a rule, its commands run, for example:
+In the **Advanced config** tab. When the dice pass the test of a rule, its commands run, for example:
 
 ```
 When any D20 rolls == 20
@@ -46,7 +48,7 @@ The trigger can also be:
 A rule with a prefix runs only for the messages that have it: with the prefix `atk`, `!r atk 3d6`. One with a user, like `@User`, runs only when that person rolls. The user can be the username, the shown name, the name in the server or the ID. The switch of a rule turns it off without removing it.
 
 ## Test
-The **Testar** tab rolls a message and shows the answer as Discord does on a computer, with the options and the rules of the advanced config. Nothing is sent, and the bot can be off. The value of each die can be changed there, to see what the rules do with it.
+The **Test** tab rolls a message and shows the answer as Discord does on a computer, with the options and the rules of the advanced config. Nothing is sent, and the bot can be off. The value of each die can be changed there, to see what the rules do with it.
 
 ## Formulas
 For example `(3d6+1d12)*2+1d100`
@@ -62,6 +64,9 @@ For example `(3d6+1d12)*2+1d100`
 | `adv`, `dis` | advantage and disadvantage |
 | `5#3d6` | roll `3d6` 5 times, each with its own result and rules. Up to 50 |
 
-The answer links to the message with the roll and shows the dice that count, then the total in bold. The highest face of a die is green and a 1 is red; Discord shows these colors only on computers, and the **Configurações avançadas** tab turns them off. With an empty command, a mistake gets no answer.
+The answer links to the message with the roll and shows the dice that count, then the total in bold. The highest face of a die is green and a 1 is red; Discord shows these colors only on computers, and **Color the highest and lowest rolls**, in the **Advanced config** tab, turns them off. With an empty command, a mistake gets no answer.
 
-With **Texto depois do resultado** on, in the same tab, a text after the formula goes next to the result: `!r 3d6 + 8 of fire` answers `= 20 of fire`. **Ordenar rolagens múltiplas** sorts the rolls of `5#3d6` by result.
+With **Text after the result** on, in the same tab, a text after the formula goes next to the result: `!r 3d6 + 8 of fire` answers `= 20 of fire`. **Sort multiple rolls** sorts the rolls of `5#3d6` by result.
+
+## License
+[MIT](LICENSE)
