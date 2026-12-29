@@ -29,17 +29,24 @@ When any D20 rolls == 20
   Say   CRITICAL
 ```
 
-The trigger and Color can have a second check, joined by `and` or `or`.
+The trigger can have up to three checks and Color up to two, joined by `and` or `or`. The `and` comes first: `A or B and C` means `A or (B and C)`.
+
+The trigger can also be:
+- `When all D* have the same value`, which needs two dice or more.
+- `When types exactly fireball`, the message after the command and the prefix of the rule. Capital letters and extra spaces make no difference. When the text is not a roll, the answer is only what the rule adds, like Roll and Say.
 
 | Command | What it does |
 |---|---|
-| Color | paints the dice that pass its own test. Only on computers |
+| Color | paints the dice that pass its own test, or `everything` inside the `[]`. Only on computers |
 | Mark | paints the side of the roll |
-| Hide | covers the whole answer with a spoiler: the quoted message, the rolls and the texts. The dice have no colors in it |
+| Hide | covers the dice, the result and the texts with a spoiler, but not the quoted message. The dice have no colors in it |
 | Roll | one more roll in the same message. It starts no rule |
 | Say | a text below the result |
 
 A rule with a prefix runs only for the messages that have it: with the prefix `atk`, `!r atk 3d6`. One with a user, like `@User`, runs only when that person rolls. The user can be the username, the shown name, the name in the server or the ID. The switch of a rule turns it off without removing it.
+
+## Test
+The **Testar** tab rolls a message and shows the answer as Discord does on a computer, with the options and the rules of the advanced config. Nothing is sent, and the bot can be off. The value of each die can be changed there, to see what the rules do with it.
 
 ## Formulas
 For example `(3d6+1d12)*2+1d100`

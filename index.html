@@ -24,6 +24,7 @@
     <nav class="tabs">
       <button type="button" data-tab="bot" data-text="tab.bot"></button>
       <button type="button" data-tab="advanced" data-text="tab.advanced"></button>
+      <button type="button" data-tab="test" data-text="tab.test"></button>
     </nav>
 
     <section id="bot">
@@ -161,6 +162,34 @@
         <span data-text="rules.add"></span>
       </button>
     </section>
+
+    <section id="test" hidden>
+      <form id="test-form" class="card">
+        <label for="test-message" data-text="test.message"></label>
+        <div class="message">
+          <code id="test-command"></code>
+          <input id="test-message" type="text" autocomplete="off" spellcheck="false">
+          <button class="primary" type="submit" data-text="test.roll"></button>
+        </div>
+        <div id="test-users" class="choice">
+          <label for="test-user" data-text="test.user"></label>
+          <select id="test-user"></select>
+        </div>
+        <fieldset id="test-dice">
+          <legend data-text="test.dice"></legend>
+          <div id="test-tray" class="choice tray"></div>
+        </fieldset>
+      </form>
+
+      <h2 data-text="test.preview"></h2>
+      <div class="discord">
+        <img src="images/dice.png" alt="">
+        <div>
+          <p class="author">Basic Dice Bot <span>APP</span></p>
+          <div id="test-answer"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <dialog id="removal" class="card" closedby="any" aria-labelledby="removal-question">
@@ -186,6 +215,9 @@
   <script src="src/webhook.js"></script>
   <script src="src/bot.js"></script>
   <script src="src/rules-editor.js"></script>
+  <script src="src/markdown.js"></script>
+  <script src="src/preview.js"></script>
+  <script src="src/dice-tray.js"></script>
   <script src="src/page.js"></script>
 </body>
 </html>

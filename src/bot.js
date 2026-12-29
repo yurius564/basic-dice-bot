@@ -84,7 +84,7 @@ class Bot {
     const answer = this.#command.answer(message.content, this.options, namesOf(message));
     if(answer === null) return;
     try {
-      for(const reply of Bot.#replies(message, answer)) {
+      for(const reply of Bot.replies(message, answer)) {
         await this.#webhook.post(reply, this.#author);
       }
     }
@@ -95,11 +95,12 @@ class Bot {
   }
 
   /**
-   * Only an embed can have a colored side, so with a mark each block goes inside one. The ones
-   * that don't fit in the first message go in the next.
+   * The messages of an answer, as they go to Discord. Only an embed can have a colored side, so
+   * with a mark each block goes inside one. The ones that don't fit in the first message go in
+   * the next.
    */
-  static #replies(message, { blocks, hidden }) {
-    const quote = Bot.#quote(message, hidden);
+  static replies(message, { blocks }) {
+    const quote = Bot.#quote(message);
     const isMarked = blocks.some(({ mark }) => mark !== null);
     if(!isMarked) return [{ content: `${quote}\n${blocks[0].text}` }];
     const embeds = blocks.map(Bot.#embed);
@@ -113,14 +114,10 @@ class Bot {
     return { description: text, color: parseInt(mark.slice(1), 16) };
   }
 
-  /**
-   * Webhooks can't reply: a small line with who rolled and a link to that message instead.
-   * The message can have words of the answer, so a hidden one has it in a spoiler.
-   */
-  static #quote({ id, guild_id, channel_id, author, content }, hidden) {
+  /** Webhooks can't reply: a small line with who rolled and a link to that message instead. */
+  static #quote({ id, guild_id, channel_id, author, content }) {
     const link = `https://discord.com/channels/${guild_id}/${channel_id}/${id}`;
-    const quoted = `[${Bot.#plain(content)}](<${link}>)`;
-    return `-# ↪ <@${author.id}>: ${hidden ? `||${quoted}||` : quoted}`;
+    return `-# ↪ <@${author.id}>: [${Bot.#plain(content)}](<${link}>)`;
   }
 
   /** The text in one line and with no formatting. Brackets go, because they would end the link. */

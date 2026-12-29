@@ -7,13 +7,21 @@ const WHICH_TEXTS = {
     last  : 'rule.which.last',
     count : 'rule.which.count',
     result: 'rule.result',
+    typed : 'rule.which.typed',
     always: 'rule.trigger.always',
   },
   color: {
-    all  : 'rule.which.all',
-    first: 'rule.which.first',
-    last : 'rule.which.last',
+    all       : 'rule.which.all',
+    first     : 'rule.which.first',
+    last      : 'rule.which.last',
+    everything: 'rule.color.everything',
   },
+};
+
+/** The comparisons that are words, with no value after them. */
+const OP_TEXTS = {
+  any : 'rule.op.any',
+  same: 'rule.op.same',
 };
 
 const VALUE_TEXTS = {
@@ -94,8 +102,9 @@ class RulesEditor {
   static #MAX_PREFIX = 20;    // characters
   static #MAX_USER = 40;
   static #MAX_FORMULA = 100;
+  static #MAX_TYPED = 100;
   static #MAX_SAY = 200;
-  static #MAX_MORE = 1;       // checks joined to the first one of a test
+  static #MAX_MORE = { trigger: 2, color: 1 };    // checks joined to the first one of a test
 
   rules = [];
 
@@ -144,7 +153,8 @@ class RulesEditor {
     const $remove = this.#removeButton('rule.remove', () => {
       this.#askRemoval(() => this.#remove(this.rules, rule));
     });
-    const $trigger = this.#testRows([$when], rule.trigger, 'trigger', $remove);
+    const $trigger = this.#testRows([$when], rule.trigger, 'trigger');
+    $trigger.firstElementChild.append($remove);
     const $commands = createElement('div', { className: 'commands' }, [
       ...rule.commands.map(command => this.#commandRow(rule, command)),
       this.#addButtons(rule),
@@ -171,13 +181,15 @@ class RulesEditor {
     }
   }
 
-  /** The first check of a test, after the `start` of its sentence, and the one joined to it below. */
+  /**
+   * The first check of a test, after the `start` of its sentence, and the ones joined to it below.
+   * $remove: the button of the first line, if it has one.
+   */
   #testRows(start, test, kind, $remove) {
-    const hasChecks = test.which !== 'always';
-    const more = hasChecks ? test.more ?? [] : [];
+    const more = hasCheck(test) ? test.more ?? [] : [];
     const rows = [[...start, ...this.#checkFields(test, kind)]];
     for(const check of more) rows.push([this.#joinField(check), ...this.#checkFields(check, kind)]);
-    const canJoin = hasChecks && more.length < RulesEditor.#MAX_MORE;
+    const canJoin = hasCheck(test) && more.length < RulesEditor.#MAX_MORE[kind];
     if(canJoin) rows.at(-1).push(...this.#joinButtons(test));
     const removeButtons = more.map(check => {
       return this.#removeButton('rule.check.remove', () => this.#remove(test.more, check));
@@ -193,18 +205,19 @@ class RulesEditor {
       const textContent = `+ ${Language.text(key)}`;
       const $button = createElement('button', { type: 'button', className: 'join', textContent });
       $button.addEventListener('click', () => {
-        const { more, ...first } = test;
-        test.more = [{ ...first, join }];
+        const { more = [], ...first } = test;
+        test.more = [...more, { ...first, join }];
         this.#changeCards();
       });
       return $button;
     });
   }
 
-  /** The fields wrap when there is no room, and the button stays at the end of the first line. */
-  #sentence(fields, $button) {
+  /** The fields wrap when there is no room, and the button stays before the first line. */
+  #sentence(fields, $remove) {
     const $fields = createElement('div', { className: 'fields' }, fields);
-    return createElement('div', { className: 'sentence' }, [$fields, $button]);
+    const $parts = $remove ? [$remove, $fields] : [$fields];
+    return createElement('div', { className: 'sentence' }, $parts);
   }
 
 
@@ -323,40 +336,53 @@ class RulesEditor {
     });
   }
 
+  /** The comparisons of a check. Only all the dice of a trigger can have the same value. */
+  #signOptions(which, kind) {
+    const hasSame = kind === 'trigger' && which === 'all';
+    const signs = Object.keys(COMPARE);
+    const ops = hasSame ? [...signs, 'same'] : signs;
+    return ops.map(op => {
+      return { value: op, label: op in OP_TEXTS ? Language.text(OP_TEXTS[op]) : op };
+    });
+  }
+
   /** The fields of a check. `kind`: trigger or color, which start in their own way. */
   #checkFields(test, kind) {
     const isNumber = typeof test.value === 'number';
-    const { always, ...whichTexts } = WHICH_TEXTS[kind];
     const isFirst = test.join === undefined;
-    if(isFirst && always) whichTexts.always = always;
+    const whichOptions = this.#optionsOf(WHICH_TEXTS[kind]).filter(({ value }) => {
+      return isFirst || hasCheck({ which: value });
+    });
     const types = DAE.Dice.DEFAULT_SET.map(sides => ({ value: sides, label: `D${sides}` }));
     const dice = [{ value: '*', label: 'D*' }, ...types];
-    const signs = Object.keys(COMPARE).map(op => {
-      return { value: op, label: op === 'any' ? Language.text('rule.op.any') : op };
-    });
     const valueTexts = VALUE_TEXTS[test.which] ?? VALUE_TEXTS.dice;
-    const $which = this.#select(this.#optionsOf(whichTexts), test.which, which => {
+    const $which = this.#select(whichOptions, test.which, which => {
       const newTexts = VALUE_TEXTS[which] ?? VALUE_TEXTS.dice;
       const hasNumber = typeof test.value === 'number';
       const isKept = hasNumber || (test.value in newTexts && test.of !== 'own');
-      const hasNewFields = newTexts !== valueTexts || [which, test.which].includes('always');
+      const hasNewSigns = kind === 'trigger' && [which, test.which].includes('all');
+      const hasNewChecks = hasCheck({ which }) !== hasCheck(test);
+      const hasNewFields = newTexts !== valueTexts || hasNewChecks;
       test.which = which;
+      if(test.op === 'same') test.op = '==';
       if(newTexts !== valueTexts && !isKept) {
         test.value = Number($number.value);
         delete test.of;
       }
-      if(hasNewFields) this.show();
+      if(hasNewFields || hasNewSigns) this.show();
+      else showNeeded();
     });
     const $die = this.#select(dice, test.die, die => {
       test.die = die === '*' ? die : Number(die);
     });
     const isDice = valueTexts === VALUE_TEXTS.dice;
-    const $rolls = this.#word(isDice ? 'rule.rolls' : 'rule.is');
-    const $sign = this.#select(signs, test.op, op => {
+    const $verb = createElement('span', {});
+    const $sign = this.#select(this.#signOptions(test.which, kind), test.op, op => {
       test.op = op;
       showNeeded();
     });
     const $number = this.#numberField(test);
+    const $typed = this.#typedField(test);
     const $of = this.#word('rule.of');
     const diceSources = this.#optionsOf(SOURCE_TEXTS);
     const isResult = test.which === 'result';
@@ -387,11 +413,15 @@ class RulesEditor {
     });
     const showNeeded = () => {
       const isCount = test.which === 'count';
-      const hasTest = test.which !== 'always';
-      const hasValue = hasTest && test.op !== 'any';
-      $die.hidden = !hasTest || isResult;
-      $rolls.hidden = !hasTest || kind !== 'trigger';
-      $sign.hidden = !hasTest;
+      const isTypedText = test.which === 'typed';
+      const hasSign = hasCheck(test) && !isTypedText;
+      const hasValue = hasSign && !(test.op in OP_TEXTS);
+      const diceVerb = test.op === 'same' ? 'rule.have' : 'rule.rolls';
+      $verb.textContent = Language.text(isDice ? diceVerb : 'rule.is');
+      $typed.hidden = !isTypedText;
+      $die.hidden = !hasSign || isResult;
+      $verb.hidden = !hasSign || kind !== 'trigger';
+      $sign.hidden = !hasSign;
       $value.hidden = !hasValue || isCount;
       $number.hidden = !hasValue || typeof test.value !== 'number';
       for(const [value, $source] of Object.entries(sourceFields)) {
@@ -401,7 +431,16 @@ class RulesEditor {
     };
     showNeeded();
     const sources = Object.values(sourceFields);
-    return [$which, $die, $rolls, $sign, $value, $number, $of, ...sources];
+    return [$which, $typed, $die, $verb, $sign, $value, $number, $of, ...sources];
+  }
+
+  #typedField(test) {
+    const $typed = this.#textField(test.text ?? '', RulesEditor.#MAX_TYPED, text => {
+      test.text = text;
+    });
+    $typed.className = 'typed';
+    $typed.placeholder = Language.text('rule.typed.example');
+    return $typed;
   }
 
   #numberField(test) {

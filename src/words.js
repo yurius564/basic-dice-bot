@@ -10,6 +10,12 @@ function textAfter(text, prefix) {
   return isLongerWord ? null : rest;
 }
 
+/** If two texts are the same, whatever the capital letters and the number of spaces. */
+function isSameText(one, other) {
+  const [first, second] = [one, other].map(text => text.trim().replace(/\s+/g, ' ').toLowerCase());
+  return first === second;
+}
+
 /** "Ana" for "@Ana", and the id for a mention like "<@123>". */
 function bareName(text) {
   const noMention = text.trim().replace(/^<@!?(\d+)>$/, '$1');

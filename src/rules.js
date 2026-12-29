@@ -6,12 +6,15 @@
  *   user : the only one the rule runs for, by any of the names of namesOf. Empty for everyone
  * command: { type: 'color', color, test }, { type: 'mark', color }, { type: 'hide' },
  *          { type: 'roll', formula } or { type: 'say', text }
- * test   : { which, die, op, value, of, more }
- *   which: any, all, first or last of the dice, always for no test at all,
+ * test   : { which, die, op, value, of, text, more }
+ *   which: any, all, first or last of the dice,
  *          count to compare how many dice there are, and not their values,
- *          or result to compare the total of the roll
+ *          result to compare the total of the roll,
+ *          or typed to compare the message, after the command and the prefix, with `text`.
+ *          Two have nothing to compare: always (any roll starts the trigger) and
+ *          everything (a color paints all that is inside the "[]", the "+" signs too)
  *   die  : its sides, or '*' for every die
- *   op   : a key of COMPARE
+ *   op   : a key of COMPARE, or 'same' for all the dice with the same value: no `value` then
  *   value: a number, 'result' for the total of the roll, or the part of another die:
  *          its 'value', 'max' (highest face) or 'type'.
  *          With 'type', the sides of the dice are compared, and not their values
@@ -19,7 +22,10 @@
  *          the die under test, and a number of sides for 'type'
  *   more : other checks, made like a test and with a `join`: 'and' or 'or'
  *
- * rolled : { dice, total }, dice: { value, sides } of the ones that count, in the order of the roll
+ * rolled : { dice, total, typed }
+ *   dice : { value, sides } of the ones that count, in the order of the roll
+ *   total: null for a message that is not a roll
+ *   typed: the message, after the command
  */
 const COMPARE = {
   '==': (value, target) => value === target,
@@ -42,6 +48,11 @@ const SOURCES = {
 };
 
 //#region [ Tests ]
+/** If a test has something to compare. */
+function hasCheck({ which }) {
+  return which !== 'always' && which !== 'everything';
+}
+
 /** The dice a test looks at. */
 function chosenDice(dice, test) {
   const ofType = dice.filter(die => test.die === '*' || die.sides === test.die);
@@ -70,19 +81,30 @@ function passingDice(rolled, test) {
   return chosen.filter(die => compare(die[part], target));
 }
 
+function isTyped(typed, { text = '' }) {
+  return text.trim() !== '' && isSameText(typed, text);
+}
+
+/** One die alone has nothing to be the same as. */
+function haveSameValue(dice) {
+  return dice.length > 1 && dice.every(die => die.value === dice[0].value);
+}
+
 /** No dice of the type is never a pass, not even for "all". */
 function passesCheck(rolled, check) {
-  const { dice, total } = rolled;
+  const { dice, total, typed } = rolled;
+  if(check.which === 'typed') return isTyped(typed, check);
   const compare = COMPARE[check.op];
   if(check.which === 'result') {
     const hasTarget = check.of === undefined || dice.length > 0;
-    return hasTarget && compare(total, targetOf(rolled, check));
+    return total !== null && hasTarget && compare(total, targetOf(rolled, check));
   }
-  const chosen = chosenDice(dice, check).length;
-  if(check.which === 'count') return compare(chosen, check.value);
+  const chosen = chosenDice(dice, check);
+  if(check.which === 'count') return compare(chosen.length, check.value);
+  if(check.op === 'same') return haveSameValue(chosen);
   const passing = passingDice(rolled, check).length;
   if(check.which === 'any') return passing > 0;
-  return passing > 0 && passing === chosen;
+  return passing > 0 && passing === chosen.length;
 }
 
 /** The checks of a test, split at each "or": passing every check of one group is enough. */
@@ -96,13 +118,14 @@ function checkGroups(test) {
 }
 
 function passes(rolled, test) {
-  if(test.which === 'always') return true;
+  if(!hasCheck(test)) return true;
   const groups = checkGroups(test);
   return groups.some(group => group.every(check => passesCheck(rolled, check)));
 }
 
 /** The dice that pass on their own, to be colored: with "and", the same die must pass both checks. */
 function selectedDice(rolled, test) {
+  if(!hasCheck(test)) return rolled.dice;
   const groups = checkGroups(test).map(group => {
     return group.map(check => new Set(passingDice(rolled, check)));
   });
@@ -111,15 +134,40 @@ function selectedDice(rolled, test) {
 //#endregion
 
 //#region [ Run ]
+/** The message without the prefix of the rule. */
+function typedFor(rule, typed) {
+  return textAfter(typed.trim(), rule.prefix.trim()) ?? '';
+}
+
+/** If the rule has a check for this same message. It can run with no dice, or with no roll. */
+function isWaitingFor(rule, typed) {
+  if(!hasCheck(rule.trigger)) return false;
+  const checks = checkGroups(rule.trigger).flat();
+  const own = typedFor(rule, typed);
+  return checks.some(check => check.which === 'typed' && isTyped(own, check));
+}
+
 /**
  * What the rules do with a roll. For the same die, or for the mark, the last command wins.
- * @param {{dice: {value: number, sides: number}[], total: number}} rolled
- * @returns {{colors: Map<object, string>, mark: string|null, hidden: boolean, extras: object[]}}
- *   colors: the color of each die; extras: the roll and say commands, in order
+ * @param {{dice: {value: number, sides: number}[], total: number|null, typed: string}} rolled
+ * @returns {{colors: Map<object, string>, signs: string|null, mark: string|null,
+ *   hidden: boolean, extras: object[], hasRun: boolean}}
+ *   colors: the color of each die; signs: the one of the "+" between the dice;
+ *   extras: the roll and say commands, in order; hasRun: if any rule did
  */
 function runRules(rules, rolled) {
-  const effects = { colors: new Map(), mark: null, hidden: false, extras: [] };
-  const triggered = rules.filter(rule => passes(rolled, rule.trigger));
+  const triggered = rules.filter(rule => {
+    return passes({ ...rolled, typed: typedFor(rule, rolled.typed) }, rule.trigger);
+  });
+  const hasRun = triggered.length > 0;
+  const effects = {
+    colors: new Map(),
+    signs: null,
+    mark: null,
+    hidden: false,
+    extras: [],
+    hasRun,
+  };
   const commands = triggered.flatMap(rule => rule.commands);
   for(const command of commands) runCommand(command, rolled, effects);
   return effects;
@@ -129,6 +177,7 @@ function runCommand(command, rolled, effects) {
   switch(command.type) {
     case 'color':
       for(const die of selectedDice(rolled, command.test)) effects.colors.set(die, command.color);
+      if(command.test.which === 'everything') effects.signs = command.color;
       break;
     case 'mark':
       effects.mark = command.color;

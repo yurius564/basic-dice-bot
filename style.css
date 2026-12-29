@@ -110,7 +110,7 @@ h3 {
   transform: rotate(180deg);
 }
 
-#advanced h2 {
+:is(#advanced, #test) h2 {
   margin: 32px 0 8px;
   color: var(--text-soft);
 }
@@ -153,8 +153,8 @@ h3 {
   gap: 4px;
 }
 
-.checks .sentence + .sentence {
-  padding-left: 16px;
+.commands .checks .sentence + .sentence {
+  padding-left: 28px;
 }
 
 .join {
@@ -279,6 +279,7 @@ h3 {
 
 .rule input.formula,
 .rule input.say,
+.rule input.typed,
 .words input {
   min-width: 60px;
   max-width: 100%;
@@ -300,7 +301,8 @@ h3 {
   }
 
   .rule input.formula,
-  .rule input.say {
+  .rule input.say,
+  .rule input.typed {
     width: 180px;
   }
 }
@@ -309,6 +311,11 @@ h3 {
   padding: 7px;
   background: none;
   color: var(--text-soft);
+}
+
+/* The cross itself lines up with the text above it. */
+.remove:first-child {
+  margin-left: -8px;
 }
 
 .remove svg,
@@ -645,7 +652,191 @@ dialog .buttons {
   gap: 8px;
 }
 
+.message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.message code {
+  flex: none;
+  padding: 0;
+  background: none;
+  color: var(--text-soft);
+  font-size: 15px;
+}
+
+.message input {
+  min-width: 0;
+}
+
+.message + .choice {
+  margin-top: 12px;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+/* The dice of a part of the formula stay near each other. */
+.tray {
+  gap: 4px 24px;
+}
+
+.dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.dice label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dice select {
+  font-size: 15px;
+}
+
+/* The colors and the sizes of Discord on a computer, so the preview looks like the answer there. */
+.discord {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  background: #1A1A1E;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: #EFEFF1;
+  font-size: 16px;
+  line-height: 1.375;
+}
+
+.discord img {
+  width: 40px;
+  margin: 0;
+  border-radius: 50%;
+}
+
+.discord .author {
+  margin: 0;
+  font-weight: 600;
+}
+
+.discord .author span {
+  padding: 1px 5px;
+  background: #5865F2;
+  border-radius: 4px;
+  font-size: 12px;
+  vertical-align: 1px;
+}
+
+.reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reply pre {
+  margin: 6px 0 0;
+  padding: 7px;
+  background: #1F202F;
+  border: 1px solid #373745;
+  border-radius: 4px;
+  font: 14px/1.3 var(--mono);
+}
+
+.reply code {
+  background: #1F202F;
+}
+
+.embed {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 12px 16px 16px 12px;
+  background: #242429;
+  border: 1px solid #323237;
+  border-left: 4px solid #323237;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.embed pre {
+  background: #282939;
+}
+
+.small {
+  display: block;
+  color: #A3A3AB;
+  font-size: 13px;
+}
+
+.mention {
+  padding: 0 2px;
+  background: #292C51;
+  border-radius: 3px;
+  color: #A9BBFF;
+}
+
+.link {
+  color: #4D96EE;
+}
+
+.title1,
+.title2,
+.title3 {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.title2 {
+  font-size: 20px;
+}
+
+.title3 {
+  font-size: 16px;
+}
+
+.spoiler {
+  background: #46474F;
+  border-radius: 4px;
+  color: transparent;
+  cursor: pointer;
+}
+
+.spoiler:not(.open) * {
+  visibility: hidden;
+}
+
+.spoiler.open {
+  background: #323237;
+  color: inherit;
+}
+
+.discord .none {
+  margin: 0;
+  color: #A3A3AB;
+}
+
 @media (max-width: 480px) {
+  .tabs button {
+    padding: 8px 10px;
+  }
+
   h1 {
     font-size: 20px;
   }

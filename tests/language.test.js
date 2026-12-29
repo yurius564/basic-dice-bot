@@ -32,9 +32,9 @@ test('both languages have the same texts, with the same values', () => {
 
 test('every text of the page and of the scripts exists', () => {
   const inPage = [...page.matchAll(/data-(?:text|alt)="(.+?)"/g)].map(match => match[1]);
-  const files = ['page', 'rules-editor', 'bot', 'gateway', 'webhook', 'command', 'dice'];
+  const files = ['page', 'rules-editor', 'bot', 'gateway', 'webhook', 'command', 'dice', 'preview'];
   const code = files.map(file => readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8'));
-  const groups = /'((?:page|field|option|rules?|status|lost|refused|error|roll)\.[\w.]+)'/g;
+  const groups = /'((?:page|field|option|rules?|test|status|lost|refused|error|roll)\.[\w.]+)'/g;
   const inCode = [...code.join('\n').matchAll(groups)].map(match => match[1]);
   assert.ok(inPage.length > 30);
   assert.ok(inCode.length > 20);

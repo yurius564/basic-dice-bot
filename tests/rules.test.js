@@ -57,6 +57,31 @@ test('tests look at the chosen dice', () => {
   assert.strictEqual(check('always', 8, '==', 1), true);
 });
 
+test('all the dice can have the same value', () => {
+  const same = (rolled, die = '*') => passes(rolled, { which: 'all', die, op: 'same', value: 1 });
+  assert.strictEqual(same(dice(6, 4, 4, 4)), true);
+  assert.strictEqual(same(dice(6, 4, 4, 3)), false);
+  assert.strictEqual(same([...dice(6, 4), ...dice(20, 4)]), true);
+  assert.strictEqual(same([...dice(6, 4, 4), ...dice(20, 15)]), false);
+  assert.strictEqual(same([...dice(6, 4, 4), ...dice(20, 15)], 6), true);
+  assert.strictEqual(same([...dice(6, 4, 4), ...dice(20, 15)], 20), false);
+  assert.strictEqual(same(dice(20, 7)), false);
+  assert.strictEqual(same([]), false);
+});
+
+test('the same value is looked for in each roll on its own, and joins with other checks', () => {
+  const same = { which: 'all', die: '*', op: 'same', value: 1 };
+  const six = { which: 'any', die: '*', op: '==', value: 6, join: 'and' };
+  const marks = trigger => {
+    const rules = [rule([{ type: 'mark', color: '#FFFF00' }], { trigger })];
+    const rnd = faces([2, 6], [2, 6], [2, 6], [5, 6], [6, 6], [6, 6]);
+    const { blocks } = rollFormula('3#2d6', { rules, rnd });
+    return blocks.map(block => block.mark).join();
+  };
+  assert.strictEqual(marks(same), '#FFFF00,,#FFFF00');
+  assert.strictEqual(marks({ ...same, more: [six] }), ',#FFFF00');
+});
+
 test('tests can look at the type of the dice', () => {
   const rolled = [...dice(6, 4), ...dice(20, 6)];
   const check = (which, op, of) => passes(rolled, { which, die: '*', op, value: 'type', of });
@@ -190,9 +215,8 @@ test('hide covers the rolls, the note and the texts with one spoiler', () => {
   const color = { type: 'color', color: '#FF0000', test: { ...ALWAYS, which: 'all', op: 'any' } };
   const commands = [color, hide, { type: 'roll', formula: '2d4' }, { type: 'say', text: 'hit' }];
   const rnd = () => faces([6, 6], [1, 6], [2, 4], [3, 4]);
-  const { text, hidden } = rollFormula('2d6*2', { note: 'of fire', rules: [rule(commands)], rnd: rnd() });
+  const { text } = rollFormula('2d6*2', { note: 'of fire', rules: [rule(commands)], rnd: rnd() });
   assert.strictEqual(text, '||[6+1] × 2 = **14** of fire\n[2+3] = **5**\nhit||');
-  assert.strictEqual(hidden, true);
 });
 
 const FIVE = [[4, 6], [5, 6], [2, 6], [2, 6], [6, 6], [6, 6]];
@@ -274,9 +298,8 @@ test('every result of many rolls is in the answer, however long', () => {
 test('one hidden roll hides the whole answer', () => {
   const trigger = { which: 'result', die: '*', op: '==', value: 4 };
   const rules = [rule([{ type: 'hide' }], { trigger })];
-  const { text, hidden } = rollFormula('3#2d6', { rules, rnd: faces(...FIVE) });
+  const { text } = rollFormula('3#2d6', { rules, rnd: faces(...FIVE) });
   assert.strictEqual(text, '||[4+5] = **9**\n[2+2] = **4**\n[6+6] = **12**||');
-  assert.strictEqual(hidden, true);
 });
 
 test('the number of rolls works with a prefix, a note and the roll of a rule', () => {
@@ -335,6 +358,44 @@ test('color takes the dice in the range of an "and", and the ones of each side o
   assert.strictEqual(colored(1, '==', 'or', 6, '=='), '1,6');
 });
 
+test('color can take everything inside the brackets, and only there', () => {
+  const blue = '\u001b[1;38;2;0;0;255m';
+  const red = '\u001b[1;38;2;255;0;0m';
+  const end = '\u001b[0m';
+  const everything = { type: 'color', color: '#0000FF', test: { ...ALWAYS, which: 'everything' } };
+  const ones = { type: 'color', color: '#FF0000', test: { ...ALWAYS, which: 'all' } };
+  const values = (formula, commands, ...rolls) => {
+    const { text } = rollFormula(formula, { rules: [rule(commands)], rnd: faces(...rolls) });
+    return text.split('\n').filter(line => !line.startsWith('```')).join(' ');
+  };
+  const three = [[1, 6], [3, 6], [6, 6]];
+  assert.strictEqual(values('3d6 + 2', [everything], ...three), `[${blue}1+3+6${end}] + 2`);
+  assert.strictEqual(
+    values('2d6 * 2 + d6', [everything], ...three),
+    `[${blue}1+3${end}] × 2 + ${blue}6${end}`,
+  );
+  assert.strictEqual(
+    values('3d6', [everything, ones], ...three),
+    `[${red}1${end}${blue}+3+6${end}]`,
+  );
+  assert.strictEqual(values('3d6', [ones, everything], ...three), `[${blue}1+3+6${end}]`);
+  const extra = { type: 'roll', formula: '2d6' };
+  assert.strictEqual(
+    values('d6', [everything, extra], [3, 6], [2, 6], [4, 6]),
+    `${blue}3${end} [2+4]`,
+  );
+  const unused = { ...everything.test, more: [{ ...ones.test, join: 'and' }] };
+  const kept = { ...everything, test: unused };
+  assert.strictEqual(values('3d6', [kept], ...three), `[${blue}1+3+6${end}]`);
+});
+
+test('a long roll keeps its color when everything has the same one', () => {
+  const test = { ...ALWAYS, which: 'everything' };
+  const rules = [rule([{ type: 'color', color: '#0000FF', test }])];
+  const { text } = rollFormula('80d100', { rules });
+  assert.match(text, /^```ansi\n\[\u001b\[1;38;2;0;0;255m[\d+]+\u001b\[0m\]\n```/);
+});
+
 test('one trigger runs color, mark, roll and say', () => {
   const rules = [rule([
     { type: 'color', color: '#FF0000', test: { which: 'all', die: 6, op: '==', value: 4 } },
@@ -351,6 +412,93 @@ test('one trigger runs color, mark, roll and say', () => {
     '```', '[2+3+5]', '```= **10**',
     'CRITICAL',
   ].join('\n'));
+});
+
+const typed = (text, more) => ({ which: 'typed', die: '*', op: '==', value: 1, text, more });
+
+test('a rule can wait for a text that is not a roll, and only its commands answer', () => {
+  const commands = [{ type: 'roll', formula: '2d6' }, { type: 'say', text: 'BOOM' }];
+  const rules = [rule(commands, { trigger: typed('Fire  ball') })];
+  const command = new Command('!r');
+  const answer = text => command.answer(text, { rules, rnd: faces([3, 6], [4, 6]) }).text;
+  const boom = '```\n[3+4]\n```= **7**\nBOOM';
+  assert.strictEqual(answer('!r fire ball'), boom);
+  assert.strictEqual(answer('!r  FIRE BALL '), boom);
+  assert.match(answer('!r fire balls'), /^Não deu para rolar/);
+  assert.match(answer('!r fire'), /^Não deu para rolar/);
+  assert.doesNotMatch(answer('!r 2d6'), /BOOM/);
+  const hide = [rule([{ type: 'hide' }, ...commands], { trigger: typed('fire ball') })];
+  const hidden = command.answer('!r fire ball', { rules: hide, rnd: faces([3, 6], [4, 6]) });
+  assert.strictEqual(hidden.text, '||[3+4] = **7**\nBOOM||');
+});
+
+test('a rule can wait for a roll, for math and for a message of the chat', () => {
+  const say = [{ type: 'say', text: 'HIT' }];
+  const answer = (prefix, text, trigger) => {
+    return new Command(prefix).answer(text, { rules: [rule(say, { trigger })] })?.text ?? null;
+  };
+  assert.match(answer('!r', '!r 2d6', typed('2D6')), /= \*\*\d+\*\*\nHIT$/);
+  assert.doesNotMatch(answer('!r', '!r 2d6+1', typed('2d6')), /HIT/);
+  assert.strictEqual(answer('!r', '!r 2+2', typed('2+2')), '= **4**\nHIT');
+  assert.strictEqual(answer('', 'good roll', typed('good roll')), 'HIT');
+  assert.strictEqual(answer('', '2+2', typed('2+2')), '= **4**\nHIT');
+  assert.strictEqual(answer('', 'good rolls', typed('good roll')), null);
+  assert.strictEqual(answer('', 'good roll', typed('')), null);
+  assert.match(answer('!r', '!r ', typed('')), /^Não deu para rolar/);
+});
+
+test('the typed text joins with other checks, and needs no dice only by itself', () => {
+  const say = [{ type: 'say', text: 'HIT' }];
+  const command = new Command('');
+  const says = (text, trigger, ...rolls) => {
+    const answer = command.answer(text, { rules: [rule(say, { trigger })], rnd: faces(...rolls) });
+    return answer?.text.includes('HIT') ?? null;
+  };
+  const twenty = join => ({ which: 'any', die: 20, op: '==', value: 20, join });
+  assert.strictEqual(says('d20', typed('d20', [twenty('and')]), [20, 20]), true);
+  assert.strictEqual(says('d20', typed('d20', [twenty('and')]), [7, 20]), false);
+  assert.strictEqual(says('d20+1', typed('d20', [twenty('or')]), [20, 20]), true);
+  assert.strictEqual(says('crit', typed('crit', [twenty('or')])), true);
+  assert.strictEqual(says('crit', typed('crit', [twenty('and')])), null);
+  assert.strictEqual(says('2+2', typed('2+2', [twenty('and')])), null);
+  const notFive = { which: 'result', die: '*', op: '!=', value: 5, join: 'and' };
+  assert.strictEqual(says('crit', typed('crit', [notFive])), null);
+  assert.strictEqual(says('crit', { ...ALWAYS, more: [{ ...typed('crit'), join: 'and' }] }), null);
+});
+
+test('the typed text comes after the prefix of its rule', () => {
+  const rules = [
+    rule([{ type: 'say', text: 'one' }], { prefix: 'atk', trigger: typed('sword') }),
+    rule([{ type: 'say', text: 'two' }], { trigger: typed('atk sword') }),
+    rule([{ type: 'say', text: 'three' }], { trigger: typed('sword') }),
+    rule([{ type: 'mark', color: '#FFFF00' }], { trigger: typed('nothing') }),
+  ];
+  const command = new Command('!r');
+  assert.strictEqual(command.answer('!r atk sword', { rules }).text, 'one\ntwo');
+  assert.strictEqual(command.answer('!r sword', { rules }).text, 'three');
+  const nothing = command.answer('!r nothing', { rules });
+  assert.match(nothing.text, /^Não deu para rolar/);
+  assert.strictEqual(nothing.mark, null);
+});
+
+test('each die asks for its value with its sides, in the order they are thrown', () => {
+  const asked = [];
+  const throwing = (...values) => (sides, isFirst) => {
+    asked.push(`${isFirst ? '|' : ''}${sides}`);
+    return (values.shift() - 0.5) / sides;
+  };
+  const text = (formula, rnd, rules = []) => {
+    return rollFormula(formula, { colors: false, rules, rnd }).text.replaceAll('```', '');
+  };
+  assert.strictEqual(text('2d6 + (d20 - 2d4) * 2', throwing(6, 1, 15, 4, 3)), '\n[6+1] + (15 - [4+3]) × 2\n= **23**');
+  assert.strictEqual(asked.splice(0).join(), '|6,6,|20,|4,4');
+  assert.strictEqual(text('2d6! + adv', throwing(6, 5, 2, 8, 19)), '\n[6+5+2] + 19\n= **32**');
+  assert.strictEqual(asked.splice(0).join(), '|6,6,6,|20,20');
+  assert.strictEqual(text('2d8r1', throwing(1, 7, 3)), '\n[7+3]\n= **10**');
+  assert.strictEqual(asked.splice(0).join(), '|8,8,8');
+  const again = rule([{ type: 'roll', formula: 'd4' }]);
+  assert.strictEqual(text('2#d6', throwing(5, 2, 4, 1), [again]), '\n5\n= **5**\n\n4\n= **4**\n\n2\n= **2**\n\n1\n= **1**');
+  assert.strictEqual(asked.splice(0).join(), '|6,|6,|4,|4');
 });
 
 test('nothing runs when the trigger does not pass', () => {

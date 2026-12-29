@@ -129,13 +129,24 @@ test('a rule with a user looks at who sent the message', async () => {
   const commands = [{ type: 'hide' }];
   const rules = [{ prefix: '', user: '@Maga', trigger: { which: 'always' }, commands }];
   bot.options = { colors: true, rules };
-  const hidden = /^-# ↪ <@2>: \|\|\[2d6\]\(<[^|]+>\)\|\|\n\|\|\[\d\+\d\] = \*\*\d+\*\*\|\|$/;
+  const hidden = /^-# ↪ <@2>: \[2d6\]\(<[^|]+>\)\n\|\|\[\d\+\d\] = \*\*\d+\*\*\|\|$/;
   assert.match((await say('2d6', { member: { nick: 'Maga' } }))[0], hidden);
   commands.push({ type: 'mark', color: '#FFFF00' });
-  assert.match((await say('2d6', { member: { nick: 'Maga' } }))[0], /: \|\|\[2d6\]\(<[^|]+>\)\|\|$/);
+  assert.match((await say('2d6', { member: { nick: 'Maga' } }))[0], /: \[2d6\]\(<[^|]+>\)$/);
   assert.match(posts.at(-1).embeds[0].description, /^\|\|[^|]+\|\|$/);
   assert.doesNotMatch((await say('2d6', { member: { nick: null } }))[0], /\|\|/);
   assert.doesNotMatch((await say('2d6'))[0], /\|\|/);
+});
+
+test('a hidden roll covers the dice, the result with its text and what is said, not the message', async () => {
+  const { bot, say } = await start();
+  const commands = [{ type: 'hide' }, { type: 'say', text: 'CRITICAL' }];
+  const rules = [{ prefix: '', trigger: { which: 'always' }, commands }];
+  bot.options = { colors: true, notes: true, rules };
+  const [answer] = await say('2d6 of fire');
+  const [quote, ...others] = answer.split('\n');
+  assert.match(quote, /: \[2d6 of fire\]\(<[^|]+>\)$/);
+  assert.match(others.join('\n'), /^\|\|\[\d\+\d\] = \*\*\d+\*\* of fire\nCRITICAL\|\|$/);
 });
 
 test('quotes the message in one line, with no formatting', async () => {

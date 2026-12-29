@@ -35,9 +35,18 @@ function codeOf(die, look) {
   return look.limits ? limitCode(die) : null;
 }
 
-function dieText(die, look) {
-  const code = codeOf(die, look);
-  return code === null ? String(die.value) : `${code}${die.value}${COLOR.RESET}`;
+/** Joins texts with their color codes. The ones side by side in the same color share the code. */
+function joinColored(pieces) {
+  const runs = [];
+  for(const { text, code } of pieces) {
+    const run = runs.at(-1);
+    if(run !== undefined && run.code === code) run.text += text;
+    else runs.push({ text, code });
+  }
+  const texts = runs.map(({ text, code }) => {
+    return code === null ? text : `${code}${text}${COLOR.RESET}`;
+  });
+  return texts.join('');
 }
 //#endregion
 
@@ -64,12 +73,42 @@ function rollAll(text, order, rnd) {
   return rolls;
 }
 
+/** The dice parts of a formula, in the order they are rolled. */
+function dicePartsOf(node) {
+  if(node.t === 'num') return [];
+  if(node.t === 'dice') return [node];
+  const left = dicePartsOf(node.a);
+  return node.b ? [...left, ...dicePartsOf(node.b)] : left;
+}
+
+/** The random numbers for a formula. Each part is rolled alone to know the sides of its dice. */
+function numbersFor(tree, rnd) {
+  const numbers = [];
+  for(const part of dicePartsOf(tree)) {
+    const start = numbers.length;
+    const next = () => {
+      const isFirst = numbers.length === start;
+      const number = rnd(part.s, isFirst);
+      numbers.push(number);
+      return number;
+    };
+    DAE.Dice.roll(part, { rnd: next });
+  }
+  return numbers;
+}
+
+function rollTree(tree, rnd) {
+  if(!rnd) return DAE.Dice.roll(tree);
+  const numbers = numbersFor(tree, rnd).values();
+  return DAE.Dice.roll(tree, { rnd: () => numbers.next().value });
+}
+
 /**
  * @returns {{tree, total, plain, groups, diceCount}}
  *   groups: the dice that count, for each part of the formula; diceCount: all of them, dropped too
  */
 function roll(tree, rnd) {
-  const result = DAE.Dice.roll(tree, { rnd });
+  const result = rollTree(tree, rnd);
   const [plain] = result.shown.split(' = ');
   const groups = result.groups.map(group => {
     const counted = group.rolls.filter(one => !one.drop);
@@ -82,7 +121,12 @@ function roll(tree, rnd) {
 /** The dice of a group, like "[6+1+4]". */
 function groupText(dice, look) {
   if(dice.length === 0) return '0';
-  const values = dice.map(die => dieText(die, look)).join('+');
+  const signCode = look.signColor === null ? null : colorCode(look.signColor);
+  const pieces = dice.flatMap((die, index) => {
+    const value = { text: String(die.value), code: codeOf(die, look) };
+    return index === 0 ? [value] : [{ text: '+', code: signCode }, value];
+  });
+  const values = joinColored(pieces);
   return dice.length > 1 ? `[${values}]` : values;
 }
 
@@ -136,20 +180,23 @@ function hiddenText(text) {
   return `||${safe}||`;
 }
 
-/** What the rules add below a roll. */
-function extraLines(part, write, look) {
+/** What the rules add below a roll. The colors of the rules are not for these rolls. */
+function extraLines(part, write, limits) {
+  const look = { limits, ruleColors: new Map(), signColor: null };
   return part.extras.map(extra => extra.say ?? write(extra.rolled, look));
 }
 
 /** The results of each group in one line, and what the rules add below it while there is room. */
 function totalsTexts(groups, after) {
   const results = groups.map(parts => {
-    const totals = parts.map(({ rolled }) => `**${rolled.total}**`);
+    const rolls = parts.filter(({ rolled }) => rolled !== null);
+    if(rolls.length === 0) return '';
+    const totals = rolls.map(({ rolled }) => `**${rolled.total}**`);
     return `= ${totals.join(', ')}${after}`.slice(0, MAX_ANSWER);
   });
   let room = MAX_ANSWER - results.join('\n').length;
   return groups.map((parts, index) => {
-    const lines = [results[index]];
+    const lines = results[index] === '' ? [] : [results[index]];
     for(const line of parts.flatMap(part => extraLines(part, shortText))) {
       room -= line.length + 1;
       if(room < 0) break;
@@ -163,7 +210,8 @@ function totalsTexts(groups, after) {
  * The text of each group: every roll with the note, and what the rules add below it, in the
  * richest way that fits in a message. A hidden one has no code blocks: Discord doesn't always
  * cover them, and would show the roll.
- * @param {{rolled: object, colors: Map<object, string>, extras: object[]}[][]} groups
+ * @param {{rolled: object|null, colors: Map<object, string>, signs: string|null,
+ *   extras: object[]}[][]} groups - rolled: null when there are only the extras
  */
 function answerTexts(groups, { note, limits, hidden }) {
   const after = note === '' ? '' : ` ${note}`;
@@ -171,8 +219,10 @@ function answerTexts(groups, { note, limits, hidden }) {
   for(const write of writers) {
     const texts = groups.map(parts => {
       const lines = parts.flatMap(part => {
-        const look = { limits, ruleColors: part.colors };
-        return [write(part.rolled, look) + after, ...extraLines(part, write, look)];
+        const extras = extraLines(part, write, limits);
+        if(part.rolled === null) return extras;
+        const look = { limits, ruleColors: part.colors, signColor: part.signs };
+        return [write(part.rolled, look) + after, ...extras];
       });
       return lines.join('\n');
     });
@@ -209,39 +259,47 @@ function doExtras(commands, order, rnd) {
 
 /**
  * The rules look at each roll of the formula on its own, and each mark is only for its roll. One
- * hidden roll hides the whole answer.
+ * hidden roll hides the whole answer. A text that is not a formula has an answer too when a rule
+ * waits for it: only what the rule adds.
  * @param {string} formula
  * @param {object} [options]
  * @param {boolean} [options.colors] - green for the highest face of a die and red for a 1
  * @param {string} [options.note] - a text to go after the result
  * @param {string|null} [options.order] - of the rolls of "5#3d6", see rollAll
  * @param {object[]} [options.rules] - the rules for this roll, see rules.js
- * @param {() => number} [options.rnd] - random source in [0, 1), for tests
- * @returns {{blocks: {text: string, mark: string|null}[], hidden: boolean, isRoll: boolean}}
+ * @param {string} [options.typed] - the whole message after the command, for the rules
+ * @param {(sides: number, isFirst: boolean) => number} [options.rnd] - gives the number in [0, 1)
+ *   for each die, to choose the values. isFirst: the first die of a part, like the 3d6 of "3d6+d4"
+ * @returns {{blocks: {text: string, mark: string|null}[], isRoll: boolean}}
  *   blocks: the rolls, apart when their marks (a color for the side) are not the same;
- *   hidden: if the texts are in spoilers; isRoll: false for a mistake or plain math
+ *   isRoll: false for a mistake, or plain math that no rule waits for
  */
 function rollFormula(formula, options = {}) {
-  const { colors = true, note = '', order = null, rules = [], rnd } = options;
+  const { colors = true, note = '', order = null, rules = [], typed = '', rnd } = options;
+  const waiting = rules.filter(rule => isWaitingFor(rule, typed));
   try {
-    const rolls = rollAll(formula, order, rnd);
-    const isRoll = rolls[0].groups.length > 0;
+    const isOnlyText = waiting.length > 0 && !isFormula(formula);
+    const rolls = isOnlyText ? [null] : rollAll(formula, order, rnd);
+    const hasDice = !isOnlyText && rolls[0].groups.length > 0;
     const parts = rolls.map(rolled => {
-      const { total, groups } = rolled;
-      const effects = runRules(isRoll ? rules : [], { dice: groups.flat(), total });
+      const { total, groups } = rolled ?? { total: null, groups: [] };
+      const effects = runRules(hasDice ? rules : waiting, { dice: groups.flat(), total, typed });
       return { rolled, ...effects, extras: doExtras(effects.extras, order, rnd) };
     });
+    const hasNothing = isOnlyText && parts[0].extras.length === 0;
+    if(hasNothing) readFormula(formula);   // throws its mistake
+    const isRoll = hasDice || parts[0].hasRun;
     const groups = groupByMark(parts);
     const hidden = parts.some(part => part.hidden);
     const texts = answerTexts(groups, { note, limits: colors, hidden });
     const blocks = texts.map((text, index) => {
       return { text: hidden ? hiddenText(text) : text, mark: groups[index][0].mark };
     });
-    return { blocks, hidden, isRoll };
+    return { blocks, isRoll };
   }
   catch(error) {
     const reason = error.phrase ?? translateError(error.message);
     const text = Language.text('roll.failed', { reason });
-    return { blocks: [{ text, mark: null }], hidden: false, isRoll: false };
+    return { blocks: [{ text, mark: null }], isRoll: false };
   }
 }

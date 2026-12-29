@@ -5,6 +5,7 @@ Language.TEXTS.en = {
   'page.language': 'Change the language to Portuguese',
   'tab.bot'      : 'Bot',
   'tab.advanced' : 'Advanced config',
+  'tab.test'     : 'Test',
 
   'option.colors'     : 'Color the highest and lowest rolls',
   'option.colors.hint': 'Green when a die rolls its highest value and red when it rolls 1.'
@@ -17,6 +18,14 @@ Language.TEXTS.en = {
   'option.order.ascending' : 'Ascending',
   'option.order.descending': 'Descending',
 
+  'test.message' : 'Message',
+  'test.roll'    : 'Roll',
+  'test.user'    : 'Who rolls',
+  'test.user.any': 'anyone',
+  'test.dice'    : 'Dice',
+  'test.preview' : 'Preview',
+  'test.none'    : 'The bot gives no answer to this message.',
+
   'rules.title': 'Rules',
   'rules.about': 'When the dice pass the test, the commands of the rule run.'
     + ' <b>Color</b> paints the dice, only on computers. <b>Mark</b> paints the side of the roll,'
@@ -25,6 +34,7 @@ Language.TEXTS.en = {
 
   'rule.when'    : 'When',
   'rule.rolls'   : 'rolls',
+  'rule.have'    : 'have',
   'rule.is'      : 'is',
   'rule.result'  : 'the result',
   'removal.question': 'Remove this rule?',
@@ -39,7 +49,7 @@ Language.TEXTS.en = {
   'rule.color'   : 'Color',
   'rule.mark'    : 'Mark',
   'rule.hide'    : 'Hide',
-  'rule.hide.what': 'the whole answer',
+  'rule.hide.what': 'the dice, the result and the texts',
   'rule.roll'    : 'Roll',
   'rule.say'     : 'Say',
   'rule.say.example': 'CRITICAL',
@@ -49,9 +59,13 @@ Language.TEXTS.en = {
   'rule.which.first'   : 'the first',
   'rule.which.last'    : 'the last',
   'rule.which.count'   : 'the number of',
+  'rule.which.typed'   : 'types exactly',
+  'rule.typed.example' : 'fireball',
   'rule.trigger.always': 'anything is rolled',
+  'rule.color.everything': 'everything',
 
   'rule.op.any'       : 'any value',
+  'rule.op.same'      : 'the same value',
   'rule.value.number' : 'number',
   'rule.value.value'  : 'value',
   'rule.value.max'    : 'highest face',

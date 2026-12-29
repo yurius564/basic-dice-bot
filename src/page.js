@@ -35,6 +35,14 @@ const $sorted = document.getElementById('sorted');
 const $order = document.getElementById('order');
 const $rules = document.getElementById('rules');
 const $addRule = document.getElementById('add-rule');
+const $testForm = document.getElementById('test-form');
+const $testCommand = document.getElementById('test-command');
+const $testMessage = document.getElementById('test-message');
+const $testUsers = document.getElementById('test-users');
+const $testUser = document.getElementById('test-user');
+const $testDice = document.getElementById('test-dice');
+const $testTray = document.getElementById('test-tray');
+const $testAnswer = document.getElementById('test-answer');
 const $removal = document.getElementById('removal');
 const $removalCancel = document.getElementById('removal-cancel');
 const $removalConfirm = document.getElementById('removal-confirm');
@@ -45,6 +53,8 @@ const rulesEditor = new RulesEditor($rules, {
   onChange: changeOptions,
   askRemoval,
 });
+const preview = new Preview($testAnswer);
+const diceTray = new DiceTray($testTray, answerTest);
 let removeRule = null;   // what the dialog does when confirmed
 let state = { status: 'off', message: new Phrase('status.off') };
 
@@ -64,6 +74,7 @@ function showLanguage() {
   showHints();
   showState();
   rulesEditor.show();
+  showTest();
 }
 
 function switchLanguage() {
@@ -81,6 +92,7 @@ function openTab(id) {
     $tab.setAttribute('aria-current', isOpen);
     document.getElementById($tab.dataset.tab).hidden = !isOpen;
   }
+  if(id === 'test') showTest();
 }
 //#endregion
 
@@ -144,6 +156,56 @@ function askRemoval(onConfirm) {
 function confirmRemoval() {
   $removal.close();
   removeRule();
+}
+//#endregion
+
+//#region [ Test ]
+/** The fields and the answer follow the other tabs. The dice stay the same. */
+function showTest() {
+  const { command } = readSettings();
+  $testCommand.textContent = command;
+  $testCommand.hidden = command === '';
+  showTestUsers();
+  answerTest();
+}
+
+function rollTest() {
+  diceTray.clear();
+  answerTest();
+}
+
+/** Only the rules for one person need to know who rolls. */
+function showTestUsers() {
+  const names = bot.options.rules.map(rule => bareName(rule.user ?? ''));
+  const users = [...new Set(names)].filter(name => name !== '');
+  const picked = $testUser.value;
+  const $anyone = createElement('option', { value: '' }, [Language.text('test.user.any')]);
+  const $users = users.map(name => createElement('option', { value: name }, [`@${name}`]));
+  $testUser.replaceChildren($anyone, ...$users);
+  $testUser.value = users.includes(picked) ? picked : '';
+  $testUsers.hidden = users.length === 0;
+}
+
+/** Answers the message like the bot does, and shows it here and not in Discord. */
+function answerTest() {
+  const { command } = readSettings();
+  const text = $testMessage.value.trim();
+  const hasCommand = textAfter(text, command) !== null;
+  const content = hasCommand ? text : `${command} ${text}`;
+  const author = { id: '0', username: $testUser.value };
+  const message = { id: '0', guild_id: '0', channel_id: '0', author, content };
+  try {
+    const answer = diceTray.use(rnd => {
+      return new Command(command).answer(content, { ...bot.options, rnd }, namesOf(message));
+    });
+    $testDice.hidden = $testTray.childElementCount === 0;
+    if(answer === null) preview.showText(Language.text('test.none'));
+    else preview.show(Bot.replies(message, answer), author.username || 'User');
+  }
+  catch(error) {
+    $testDice.hidden = true;
+    preview.showText(String(error.phrase ?? error.message));
+  }
 }
 //#endregion
 
@@ -236,12 +298,18 @@ $notes.addEventListener('change', changeOptions);
 $sorted.addEventListener('change', changeOptions);
 $order.addEventListener('change', changeOptions);
 $addRule.addEventListener('click', () => rulesEditor.add());
+$testForm.addEventListener('submit', event => {
+  event.preventDefault();
+  rollTest();
+});
+$testUser.addEventListener('change', answerTest);
 $removalCancel.addEventListener('click', () => $removal.close());
 $removalConfirm.addEventListener('click', confirmRemoval);
 
 Language.choose(localStorage.getItem(LANGUAGE_KEY));
 loadSettings();
 loadOptions();
+$testMessage.value = FORMULA;
 showLanguage();
 openTab('bot');
 open();

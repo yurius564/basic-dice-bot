@@ -5,6 +5,7 @@ Language.TEXTS['pt-BR'] = {
   'page.language': 'Mudar o idioma para inglês',
   'tab.bot'      : 'Bot',
   'tab.advanced' : 'Configurações avançadas',
+  'tab.test'     : 'Testar',
 
   'option.colors'     : 'Colorir o maior e o menor valor',
   'option.colors.hint': 'Verde quando o dado tira o valor máximo e vermelho quando tira 1.'
@@ -17,6 +18,14 @@ Language.TEXTS['pt-BR'] = {
   'option.order.ascending' : 'Crescente',
   'option.order.descending': 'Decrescente',
 
+  'test.message' : 'Mensagem',
+  'test.roll'    : 'Rolar',
+  'test.user'    : 'Quem rola',
+  'test.user.any': 'qualquer pessoa',
+  'test.dice'    : 'Dados',
+  'test.preview' : 'Prévia',
+  'test.none'    : 'O bot não responde a esta mensagem.',
+
   'rules.title': 'Regras',
   'rules.about': 'Quando os dados passam no teste, os comandos da regra rodam.'
     + ' <b>Colorir</b> pinta os dados, só no computador. <b>Marcar</b> pinta a lateral da rolagem,'
@@ -25,6 +34,7 @@ Language.TEXTS['pt-BR'] = {
 
   'rule.when'    : 'Quando',
   'rule.rolls'   : 'rolar',
+  'rule.have'    : 'tiverem',
   'rule.is'      : 'for',
   'rule.result'  : 'o resultado',
   'removal.question': 'Remover esta regra?',
@@ -39,7 +49,7 @@ Language.TEXTS['pt-BR'] = {
   'rule.color'   : 'Colorir',
   'rule.mark'    : 'Marcar',
   'rule.hide'    : 'Esconder',
-  'rule.hide.what': 'toda a resposta',
+  'rule.hide.what': 'os dados, o resultado e os textos',
   'rule.roll'    : 'Rolar',
   'rule.say'     : 'Dizer',
   'rule.say.example': 'CRÍTICO',
@@ -49,9 +59,13 @@ Language.TEXTS['pt-BR'] = {
   'rule.which.first'   : 'o primeiro',
   'rule.which.last'    : 'o último',
   'rule.which.count'   : 'a quantidade de',
+  'rule.which.typed'   : 'digitar exatamente',
+  'rule.typed.example' : 'bola de fogo',
   'rule.trigger.always': 'houver qualquer rolagem',
+  'rule.color.everything': 'tudo',
 
   'rule.op.any'       : 'qualquer valor',
+  'rule.op.same'      : 'o mesmo valor',
   'rule.value.number' : 'número',
   'rule.value.value'  : 'valor',
   'rule.value.max'    : 'máximo',

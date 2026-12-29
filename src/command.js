@@ -17,8 +17,9 @@ class Command {
    * @param {boolean} [options.sorted] - if the rolls of "5#3d6" are sorted by result
    * @param {'ascending'|'descending'} [options.order] - when they are sorted
    * @param {object[]} [options.rules] - all of them, see rules.js
+   * @param {Function} [options.rnd] - to choose the values of the dice, see rollFormula
    * @param {string[]} [names] - the ones of who sent the message, see namesOf
-   * @returns {{blocks: {text: string, mark: string|null}[], hidden: boolean}|null}
+   * @returns {{blocks: {text: string, mark: string|null}[]}|null}
    */
   answer(content, options = {}, names = []) {
     const text = textAfter(content, this.#prefix);
@@ -29,6 +30,8 @@ class Command {
       note,
       order: options.sorted ? options.order : null,
       rules: rules.filter(rule => isEnabled(rule) && isForUser(rule, names)),
+      typed: text,
+      rnd: options.rnd,
     });
     const isChat = this.#prefix === '' && !answer.isRoll;
     return isChat ? null : answer;
